@@ -1,0 +1,1772 @@
+<!--
+Scratch au DNB pro — lire, exécuter et compléter des scripts
+Copyright (c) 2026 Moise Muller <lessavoirfairepartager@gmail.com>
+Créé le 1er décembre 2026 pour outilslp.netlify.app
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scratch au DNB pro — lire, exécuter, compléter</title>
+<link rel="stylesheet" href="/assets/lp-ui.css">
+<script src="/assets/lp-ui.js"></script>
+<style>
+  :root { --accent: var(--amber); --accent-bg: var(--amber-bg); }
+
+  .field select, .field input[type="text"] {
+    width: 100%; padding: 9px 12px;
+    border: 1.5px solid var(--border); border-radius: var(--radius);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 600;
+    background: var(--surface2); color: var(--text);
+  }
+  .field input[type="text"]:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .ex-choix-wrap { min-width: 280px; flex: 1 1 320px; }
+
+  /* Le script occupe toute la largeur de sa carte */
+  .sketch-card svg.scr-svg { max-width: 100%; width: 100%; }
+  html[data-size="projection"] .sketch-card svg.scr-svg { max-width: 100%; }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-row .btn-rnd { flex: 1 1 auto; }
+
+  .bulle {
+    background: #fff; color: #1a1917; border: 2px solid #c9c7bf;
+    border-radius: 16px; padding: 8px 14px; font-weight: 700;
+    font-size: var(--fs-base); min-height: 2.4em; position: relative;
+  }
+  .bulle:empty::before { content: 'Le lutin ne dit encore rien.'; color: #8a877f; font-weight: 400; }
+
+  .scene { display: flex; justify-content: center; }
+  .scene svg { width: 100%; max-width: 280px; height: auto; }
+  html[data-size="projection"] .scene svg { max-width: 420px; }
+
+  .var-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  .var-table th, .var-table td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; }
+  .var-table th { background: var(--surface2); color: var(--text2); font-weight: 700; }
+  .var-table td.v { font-family: var(--font-mono); font-weight: 700; }
+  .var-table .vide td { color: var(--text3); font-style: italic; }
+  .note-pt { font-size: var(--fs-xs); color: var(--text3); }
+
+  .expl {
+    font-size: var(--fs-xs); line-height: 1.55; max-height: 240px; overflow: auto;
+    background: var(--surface2); border-radius: var(--radius); padding: 8px 10px 8px 2.2em;
+  }
+  .expl li { margin: 2px 0; color: var(--text2); }
+  .expl li.now { color: var(--text); font-weight: 700; }
+  .expl:empty::before { content: 'Clique sur « Ligne suivante » pour exécuter le script.'; color: var(--text3); }
+
+  /* Le défi affiche des scripts : il lui faut plus de place qu'une figure */
+  #mode-defi #defi-svg { max-width: 660px; }
+  html[data-size="projection"] #mode-defi #defi-svg { max-width: 100%; }
+  .defi-cotes .qcm { display: inline-block; text-align: left; margin-top: 6px; }
+  .defi-choix .defi-choice { min-width: 4.5em; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none">
+      <path d="M5 11 Q5 8 8 8 H13 L16 11 H22 L25 8 H33 Q36 8 36 11 V19 Q36 22 33 22 H25 L22 25 H16 L13 22 H8 Q5 22 5 19 Z"
+            fill="var(--amber-bg)" stroke="var(--amber)" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M5 26 Q5 23 8 23 H13 L16 26 H22 L25 23 H29 Q32 23 32 26 V31 Q32 34 29 34 H8 Q5 34 5 31 Z"
+            fill="none" stroke="var(--amber)" stroke-width="2.4" stroke-linejoin="round" class="lp-blink"/>
+    </svg></div>
+  <div>
+    <h1>Scratch au DNB pro</h1>
+    <p>Lire, exécuter et compléter des scripts — 3<sup>e</sup> prépa-métiers · DNB série professionnelle</p>
+  </div>
+</header>
+
+<div class="main">
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
+    <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
+    <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+  </div>
+
+  <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
+  <div id="mode-explo">
+
+    <div class="shape-tabs-row">
+      <div class="field ex-choix-wrap">
+        <label for="ex-choix">Programme à faire tourner</label>
+        <select id="ex-choix"></select>
+      </div>
+      <button class="btn-rnd" onclick="exRecommencer()">↺ Recommencer</button>
+    </div>
+
+    <div class="panel active" id="panel-ex">
+      <div class="sketch-card">
+        <span class="shape-badge" style="background:var(--amber-bg);color:var(--amber)">Le script, ligne par ligne</span>
+        <svg id="ex-script" class="scr-svg" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="context-label" id="ex-contexte"></div>
+      </div>
+      <div class="controls-card">
+        <div class="section-label">Réglages et valeurs saisies</div>
+        <div class="fields-grid" id="ex-params"></div>
+        <div class="btn-row">
+          <button class="btn-rnd" id="ex-pas" onclick="exPas()">⏭ Ligne suivante</button>
+          <button class="btn-rnd" id="ex-tout" onclick="exTout()">▶ Tout exécuter</button>
+        </div>
+        <div class="bulle" id="ex-bulle" role="status" aria-live="polite"></div>
+        <div class="scene" id="ex-scene-wrap"><svg id="ex-scene" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div>
+          <div class="section-label">Variables</div>
+          <table class="var-table" id="ex-vars"></table>
+          <div class="note-pt">Scratch écrit les nombres décimaux avec un point : 12.3 se lit 12,3.</div>
+        </div>
+        <div>
+          <div class="section-label">Ce que fait le programme</div>
+          <ol class="expl" id="ex-expl"></ol>
+        </div>
+        <div class="error-box"><strong>Erreur fréquente :</strong> <span id="ex-erreur"></span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════ DÉFI ═══════════════ -->
+  <!-- Balisage standard du moteur lp-defi.js -->
+  <div id="mode-defi">
+    <div class="defi-card">
+      <div id="defi-plus-badge" class="defi-mode-badge">🔒 DÉFI ⁺ — règles masquées</div>
+      <div class="defi-header">
+        <div class="defi-title" id="defi-mode-title">Mode défi — avec aide</div>
+        <div class="defi-score" id="defi-score">0 / 0 correct</div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="defi-progress" style="width:0%"></div></div>
+
+      <div id="defi-familles" style="margin-bottom:1.25rem"></div>
+
+      <div class="defi-aide" id="defi-aide"></div>
+
+      <div class="defi-shape-display" id="defi-figure">
+        <svg id="defi-svg" viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;"></svg>
+        <div class="defi-enonce" id="defi-enonce"></div>
+        <div class="defi-cotes" id="defi-cotes"></div>
+      </div>
+
+      <div id="defi-reponse"></div>
+
+      <div style="font-size:var(--fs-xs);color:var(--text3);margin-bottom:.75rem;" id="defi-tol"></div>
+
+      <button class="btn-check" id="btn-check">Vérifier ma réponse</button>
+      <div class="feedback-box" id="defi-feedback" role="status" aria-live="polite"></div>
+      <button class="btn-next" id="btn-next" style="display:none">Question suivante →</button>
+
+      <div style="border-top:1px solid var(--border);margin-top:1.25rem;padding-top:1rem;">
+        <button class="btn-fiche" onclick="LP.ficheModal.open()">📄 Générer une fiche d'exercices (6 questions)</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/assets/lp-fiche.js"></script>
+<script src="/assets/lp-defi.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   Typologie tirée des sujets de DNB série professionnelle 2022-2026
+   (maths : exercice Scratch ; sciences : partie technologie).
+     calc   exécuter un programme pour une valeur saisie       (2023, 2025, sujet 0)
+     lire   rôle d'une ligne, ligne d'affichage, lecture       (2025 x 2, 2024)
+     compl  compléter / modifier un script pour un autre tarif (2025 x 2)
+     expr   programme <-> expression ou algorithme rédigé      (2023, 2024)
+     inv    retrouver le nombre saisi, « gagné »                (2023, 2024)
+     cond   si ... alors ... sinon                              (2024, sujet 0)
+     algo   algorigramme -> programme (technologie)             (sciences 2024, 2025)
+     stylo  tracés : angle, répétitions, association            (2023, 2024)
+     grille déplacement sur quadrillage                         (2023, 2024, 2026)
+     ordre  remettre des briques dans l'ordre                   (2022)
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ═══ UTILITAIRES ═══════════════════════════════════════════════════════ */
+function rand(a, b){ return Math.floor(Math.random() * (b - a + 1)) + a; }
+function pick(t){ return t[Math.floor(Math.random() * t.length)]; }
+function shuffle(t){
+  var r = t.slice(), i, j, x;
+  for (i = r.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); x = r[i]; r[i] = r[j]; r[j] = x; }
+  return r;
+}
+function sauf(t, v){ var o = [], i; for (i = 0; i < t.length; i++) if (t[i] !== v) o.push(t[i]); return o; }
+function esc(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function r1(v){ return Math.round(v * 10) / 10; }
+/* Écriture française (virgule) */
+function fr(x, d){ return LP.nb(x, d === undefined ? 2 : d); }
+/* Écriture Scratch (point), sans les queues binaires : 2.5 * 12.3 = 30.75 */
+function scr(v){
+  if (typeof v !== 'number') return String(v);
+  if (!isFinite(v)) return String(v);
+  return String(Number(v.toPrecision(12)));
+}
+function chaine(v){ return (typeof v === 'number') ? scr(v) : String(v); }
+function frv(v){ return (typeof v === 'number') ? fr(v, 4) : '« ' + esc(v) + ' »'; }
+function copie(o){ var r = {}, k; for (k in o) if (Object.prototype.hasOwnProperty.call(o, k)) r[k] = o[k]; return r; }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+var MOINS = '−';
+var QCM = ['A', 'B', 'C', 'D'];
+var COLS = 'ABCDEFGH';
+
+/* ═══ MODÈLE DES SCRIPTS ════════════════════════════════════════════════ */
+/* Expressions (blocs ronds et hexagonaux) */
+function N(v, tag){ return { k:'num', v:v, tag:tag || '' }; }
+function T(s){ return { k:'txt', v:s }; }
+function V(n){ return { k:'var', n:n }; }
+var ANS = { k:'ans' };
+function OP(o, a, b){ return { k:'op', o:o, a:a, b:b }; }
+function RAC(a){ return { k:'sqrt', a:a }; }
+function J(a, b){ return { k:'join', a:a, b:b }; }
+function CMP(o, a, b){ return { k:'cmp', o:o, a:a, b:b }; }
+function SENS(t){ return { k:'sens', t:t }; }
+function BL(i){ return { k:'blank', i:(i === undefined ? null : i) }; }
+
+/* Blocs empilables */
+function FLAG(){ return { op:'flag' }; }
+function ASK(q){ return { op:'ask', q:q }; }
+function SET(v, e){ return { op:'set', v:v, e:e }; }
+function SAY(e, s){ return { op:'say', e:e, s:s }; }
+function REP(n, body){ return { op:'rep', n:n, body:body }; }
+function IF(c, body, els){ return { op:'if', c:c, body:body, els:els || null }; }
+function MOVE(n){ return { op:'move', n:n }; }
+function TURN(d, a){ return { op:'turn', d:d, a:a }; }
+function POINT(a){ return { op:'point', a:a }; }
+function PD(){ return { op:'pd' }; }
+function PU(){ return { op:'pu' }; }
+function GMOVE(n){ return { op:'gmove', n:N(n) }; }
+function GTURN(d){ return { op:'gturn', d:d }; }
+function ACT(t){ return { op:'act', t:t }; }
+
+/* Numérotation des lignes : le bloc « quand … est cliqué » est la ligne 1,
+   comme dans les sujets. L'en-tête d'un « répéter » ou d'un « si » compte
+   pour une ligne ; « sinon » et la fin du bloc ne comptent pas. */
+function numeroter(bl, c){
+  c = c || { n:0 };
+  for (var i = 0; i < bl.length; i++) {
+    bl[i].ln = ++c.n;
+    if (bl[i].body) numeroter(bl[i].body, c);
+    if (bl[i].els) numeroter(bl[i].els, c);
+  }
+  return bl;
+}
+
+/* ═══ RENDU SVG DES BLOCS ═══════════════════════════════════════════════ */
+var FS = 13, CW = 0.535, GUT = 30;
+var COL = {
+  evt:['#FFBF00', '#CC9900'], ctl:['#FFAB19', '#CF8B17'], sens:['#5CB1D6', '#2E8EB8'],
+  op:['#59C059', '#389438'], vari:['#FF8C1A', '#DB6E00'], look:['#9966FF', '#774DCB'],
+  pen:['#0FBD8C', '#0B8E69'], mot:['#4C97FF', '#3373CC'], my:['#FF6680', '#E64D67']
+};
+var CAT = { flag:'evt', ask:'sens', set:'vari', say:'look', rep:'ctl', 'if':'ctl', move:'mot',
+            turn:'mot', point:'mot', pd:'pen', pu:'pen', gmove:'mot', gturn:'mot', act:'my' };
+
+function tw(s){ return String(s).length * FS * CW; }
+function texte(x, cy, s, coul, anc){
+  return '<text x="' + r1(x) + '" y="' + r1(cy + FS * 0.36) + '" font-size="' + FS + '"'
+       + ' font-family="Arial,Helvetica,sans-serif" font-weight="700" fill="' + coul + '"'
+       + (anc ? ' text-anchor="' + anc + '"' : '') + '>' + esc(s) + '</text>';
+}
+function pill(x, y, w, h, c){
+  return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h)
+       + '" rx="' + r1(h / 2) + '" fill="' + c[0] + '" stroke="' + c[1] + '"/>';
+}
+function hexa(x, y, w, h, c){
+  var a = h / 2;
+  return '<path d="M' + r1(x) + ',' + r1(y + a) + ' L' + r1(x + a) + ',' + r1(y) + ' H' + r1(x + w - a)
+       + ' L' + r1(x + w) + ',' + r1(y + a) + ' L' + r1(x + w - a) + ',' + r1(y + h) + ' H' + r1(x + a)
+       + ' Z" fill="' + c[0] + '" stroke="' + c[1] + '"/>';
+}
+function drapeau(x, cy){
+  var y = cy - 9;
+  return '<path d="M' + (x + 3) + ',' + (y + 18) + ' V' + (y + 1) + '" stroke="#45993D" stroke-width="2"/>'
+       + '<path d="M' + (x + 3) + ',' + (y + 1) + ' C' + (x + 8) + ',' + (y - 1) + ' ' + (x + 11) + ',' + (y + 4) + ' '
+       + (x + 17) + ',' + (y + 2) + ' V' + (y + 11) + ' C' + (x + 11) + ',' + (y + 13) + ' ' + (x + 8) + ',' + (y + 8)
+       + ' ' + (x + 3) + ',' + (y + 10) + ' Z" fill="#4CBF56" stroke="#45993D"/>';
+}
+var SYM = { '+':'+', '-':'-', '*':'*', '/':'/' };
+
+function segsE(e){
+  if (e.k === 'op') return [e.a, SYM[e.o], e.b];
+  if (e.k === 'sqrt') return ['racine de', e.a];
+  if (e.k === 'join') return ['regrouper', e.a, 'et', e.b];
+  if (e.k === 'cmp') return [e.a, e.o, e.b];
+  return null;
+}
+function libBlanc(i){ return (i === null || i === undefined) ? '?' : String.fromCharCode(0x2460 + i); }
+
+function mesE(e){
+  var s = segsE(e);
+  if (!s) {
+    if (e.k === 'num' || e.k === 'txt') return { w:Math.max(26, tw(scr(e.v)) + 14), h:22 };
+    if (e.k === 'blank') return { w:40, h:22 };
+    if (e.k === 'var') return { w:tw(e.n) + 18, h:22 };
+    if (e.k === 'ans') return { w:tw('réponse') + 18, h:22 };
+    if (e.k === 'sens') return { w:tw(e.t) + 30, h:26 };
+    return { w:20, h:20 };
+  }
+  var pad = (e.k === 'cmp') ? 12 : 7;
+  return { w:largeurRangee(s) + 2 * pad, h:Math.max(hauteurRangee(s) + 6, 26) };
+}
+function mesSeg(s){
+  if (typeof s === 'string') return { w:tw(s), h:FS };
+  if (s.icon) return { w:18, h:18 };
+  if (s.dd !== undefined) return { w:tw(s.dd + ' v') + 14, h:22 };
+  return mesE(s);
+}
+function largeurRangee(segs){ var w = 0, i; for (i = 0; i < segs.length; i++) w += mesSeg(segs[i]).w; return w + 6 * (segs.length - 1); }
+function hauteurRangee(segs){ var h = 0, i; for (i = 0; i < segs.length; i++) h = Math.max(h, mesSeg(segs[i]).h); return h; }
+function rangee(segs, x, cy){
+  var o = '', i, m;
+  for (i = 0; i < segs.length; i++) {
+    m = mesSeg(segs[i]);
+    o += dessSeg(segs[i], x, cy, m);
+    x += m.w + 6;
+  }
+  return o;
+}
+function dessSeg(s, x, cy, m){
+  if (typeof s === 'string') return texte(x, cy, s, '#fff');
+  if (s.icon === 'flag') return drapeau(x, cy);
+  if (s.icon) return '<text x="' + r1(x + 1) + '" y="' + r1(cy + 6) + '" font-size="17" font-weight="700" fill="#fff"'
+                   + ' font-family="Arial,Helvetica,sans-serif">' + (s.icon === 'cw' ? '↻' : '↺') + '</text>';
+  if (s.dd !== undefined) {
+    return '<rect x="' + r1(x) + '" y="' + r1(cy - 11) + '" width="' + r1(m.w) + '" height="22" rx="4" fill="#DB6E00" stroke="#B85C00"/>'
+         + texte(x + 7, cy, s.dd + ' ▾', '#fff');
+  }
+  return dessE(s, x, cy - m.h / 2);
+}
+function dessE(e, x, y){
+  var m = mesE(e), cy = y + m.h / 2, s = segsE(e);
+  if (!s) {
+    if (e.k === 'num' || e.k === 'txt') {
+      return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(m.w) + '" height="' + m.h
+           + '" rx="11" fill="#fff" stroke="#c9c9c9"/>' + texte(x + m.w / 2, cy, scr(e.v), '#575E75', 'middle');
+    }
+    if (e.k === 'blank') {
+      return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(m.w) + '" height="' + m.h
+           + '" rx="6" fill="#FFF4D6" stroke="#C2410C" stroke-width="2" stroke-dasharray="4 3"/>'
+           + texte(x + m.w / 2, cy, libBlanc(e.i), '#C2410C', 'middle');
+    }
+    if (e.k === 'var') return pill(x, y, m.w, m.h, COL.vari) + texte(x + m.w / 2, cy, e.n, '#fff', 'middle');
+    if (e.k === 'ans') return pill(x, y, m.w, m.h, COL.sens) + texte(x + m.w / 2, cy, 'réponse', '#fff', 'middle');
+    if (e.k === 'sens') return hexa(x, y, m.w, m.h, COL.sens) + texte(x + m.w / 2, cy, e.t, '#fff', 'middle');
+    return '';
+  }
+  var pad = (e.k === 'cmp') ? 12 : 7;
+  return ((e.k === 'cmp') ? hexa(x, y, m.w, m.h, COL.op) : pill(x, y, m.w, m.h, COL.op))
+       + rangee(s, x + pad, cy);
+}
+
+function segsB(b){
+  switch (b.op) {
+    case 'flag':  return ['quand', { icon:'flag' }, 'est cliqué'];
+    case 'ask':   return ['demander', T(b.q), 'et attendre'];
+    case 'set':   return ['mettre', { dd:b.v }, 'à', b.e];
+    case 'say':   return (b.s === undefined) ? ['dire', b.e] : ['dire', b.e, 'pendant', N(b.s), 'secondes'];
+    case 'rep':   return ['répéter', b.n, 'fois'];
+    case 'if':    return ['si', b.c, 'alors'];
+    case 'move':  return ['avancer de', b.n, 'pas'];
+    case 'turn':  return ['tourner', { icon:(b.d === 'd' ? 'cw' : 'ccw') }, 'de', b.a, 'degrés'];
+    case 'point': return ["s'orienter à", b.a];
+    case 'pd':    return ["stylo en position d'écriture"];
+    case 'pu':    return ['relever le stylo'];
+    case 'gmove': return ['avancer de', b.n, (b.n.k === 'num' && b.n.v === 1) ? 'case' : 'cases'];
+    case 'gturn': return ['tourner de 90° vers la ' + (b.d === 'd' ? 'droite' : 'gauche')];
+    case 'act':   return b.vide ? [BL(null)] : [b.t];
+  }
+  return ['?'];
+}
+function hautB(b){ return Math.round(Math.max(36, hauteurRangee(segsB(b)) + 12)); }
+function largB(b){ return Math.round(Math.max(76, largeurRangee(segsB(b)) + 20)); }
+
+function pStack(x, y, w, h){
+  return 'M' + x + ',' + (y + 4) + ' Q' + x + ',' + y + ' ' + (x + 4) + ',' + y + ' H' + (x + 12)
+       + ' l4,4 h16 l4,-4 H' + (x + w - 4) + ' Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + 4)
+       + ' V' + (y + h - 4) + ' Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - 4) + ',' + (y + h)
+       + ' H' + (x + 36) + ' l-4,4 h-16 l-4,-4 H' + (x + 4) + ' Q' + x + ',' + (y + h) + ' ' + x + ',' + (y + h - 4) + ' Z';
+}
+function pHat(x, y, w, h){
+  var t = y + 16;
+  return 'M' + x + ',' + t + ' C' + (x + 22) + ',' + (y - 4) + ' ' + (x + 68) + ',' + (y - 4) + ' ' + (x + 90) + ',' + t
+       + ' H' + (x + w - 4) + ' Q' + (x + w) + ',' + t + ' ' + (x + w) + ',' + (t + 4)
+       + ' V' + (y + h - 4) + ' Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - 4) + ',' + (y + h)
+       + ' H' + (x + 36) + ' l-4,4 h-16 l-4,-4 H' + (x + 4) + ' Q' + x + ',' + (y + h) + ' ' + x + ',' + (y + h - 4) + ' Z';
+}
+/* Bloc en C : arms = [en-tête, intérieur, (bras « sinon », intérieur 2,) bras du bas] */
+function pC(x, y, w, arms){
+  var d = 'M' + x + ',' + (y + 4) + ' Q' + x + ',' + y + ' ' + (x + 4) + ',' + y + ' H' + (x + 12)
+        + ' l4,4 h16 l4,-4 H' + (x + w - 4) + ' Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + 4);
+  var yy = y, xi = x + 16, i;
+  for (i = 0; i < arms.length; i += 2) {
+    yy += arms[i];
+    if (i === arms.length - 1) {
+      d += ' V' + (yy - 4) + ' Q' + (x + w) + ',' + yy + ' ' + (x + w - 4) + ',' + yy
+         + ' H' + (x + 36) + ' l-4,4 h-16 l-4,-4 H' + (x + 4) + ' Q' + x + ',' + yy + ' ' + x + ',' + (yy - 4) + ' Z';
+    } else {
+      d += ' V' + (yy - 4) + ' Q' + (x + w) + ',' + yy + ' ' + (x + w - 4) + ',' + yy
+         + ' H' + (xi + 36) + ' l-4,4 h-16 l-4,-4 H' + (xi + 4) + ' Q' + xi + ',' + yy + ' ' + xi + ',' + (yy + 4);
+      yy += arms[i + 1];
+      d += ' V' + (yy - 4) + ' Q' + xi + ',' + yy + ' ' + (xi + 4) + ',' + yy
+         + ' H' + (xi + 12) + ' l4,4 h16 l4,-4 H' + (x + w - 4) + ' Q' + (x + w) + ',' + yy + ' ' + (x + w) + ',' + (yy + 4);
+    }
+  }
+  return d;
+}
+function numero(ctx, ln, cy){
+  if (!ctx.num || !ln) return '';
+  return texte(ctx.gx - 8, cy, String(ln), '#8a877f', 'end');
+}
+function empile(bl, x, y, ctx){
+  var o = '', y0 = y, wmax = 0, i;
+  for (i = 0; i < bl.length; i++) {
+    var b = bl[i], segs = segsB(b), hb = hautB(b), wb = largB(b), c = COL[CAT[b.op]];
+    var att = ' fill="' + c[0] + '"' + ((ctx.hl && ctx.hl === b.ln)
+            ? ' stroke="#E8A400" stroke-width="4"' : ' stroke="' + c[1] + '" stroke-width="1"');
+    if (b.op === 'flag') {
+      o += '<path d="' + pHat(x, y, wb, 16 + hb) + '"' + att + '/>'
+         + rangee(segs, x + 10, y + 16 + hb / 2) + numero(ctx, b.ln, y + 16 + hb / 2);
+      y += 16 + hb; wmax = Math.max(wmax, wb);
+    } else if (b.body) {
+      var yIn = y + hb;
+      var r1b = empile(b.body, x + 16, yIn, ctx), hi = Math.max(24, r1b.h);
+      var arms = [hb, hi], extra = r1b.svg, wIn = 16 + r1b.w;
+      if (b.els) {
+        var hm = 30, r2b = empile(b.els, x + 16, yIn + hi + hm, ctx), hi2 = Math.max(24, r2b.h);
+        arms.push(hm, hi2);
+        extra += texte(x + 10, yIn + hi + hm / 2, 'sinon', '#fff') + r2b.svg;
+        wIn = Math.max(wIn, 16 + r2b.w);
+      }
+      arms.push(24);
+      var tot = 0, k;
+      for (k = 0; k < arms.length; k++) tot += arms[k];
+      o += '<path d="' + pC(x, y, wb, arms) + '"' + att + '/>'
+         + rangee(segs, x + 10, y + hb / 2) + numero(ctx, b.ln, y + hb / 2) + extra;
+      y += tot; wmax = Math.max(wmax, wb, wIn);
+    } else {
+      o += '<path d="' + pStack(x, y, wb, hb) + '"' + att + '/>'
+         + rangee(segs, x + 10, y + hb / 2) + numero(ctx, b.ln, y + hb / 2);
+      y += hb; wmax = Math.max(wmax, wb);
+    }
+  }
+  return { svg:o, h:y - y0, w:wmax };
+}
+/* Rend un script complet. opt : { hl: ligne surlignée, num: false, titre } */
+function rendreScript(bl, opt){
+  opt = opt || {};
+  var num = (opt.num !== false);
+  var gx = num ? GUT : 4;
+  var top = opt.titre ? 30 : 6;
+  var r = empile(bl, gx, top, { hl:opt.hl, num:num, gx:gx });
+  var s = opt.titre ? '<text x="' + gx + '" y="18" font-size="15" font-weight="700" fill="#1a1917"'
+                    + ' font-family="Arial,Helvetica,sans-serif">' + esc(opt.titre) + '</text>' : '';
+  return { svg:s + r.svg, w:gx + r.w + 8, h:top + r.h + 10 };
+}
+
+/* Composition de plusieurs éléments {svg, w, h} */
+function enLigne(items, gap){
+  var H = 0, x = 0, o = '', i;
+  gap = (gap === undefined) ? 24 : gap;
+  for (i = 0; i < items.length; i++) H = Math.max(H, items[i].h);
+  for (i = 0; i < items.length; i++) {
+    o += '<g transform="translate(' + r1(x) + ',' + r1((H - items[i].h) / 2) + ')">' + items[i].svg + '</g>';
+    x += items[i].w + gap;
+  }
+  return { svg:o, w:x - gap, h:H };
+}
+function enColonne(items, gap){
+  var W = 0, y = 0, o = '', i;
+  gap = (gap === undefined) ? 14 : gap;
+  for (i = 0; i < items.length; i++) W = Math.max(W, items[i].w);
+  for (i = 0; i < items.length; i++) {
+    o += '<g transform="translate(0,' + r1(y) + ')">' + items[i].svg + '</g>';
+    y += items[i].h + gap;
+  }
+  return { svg:o, w:W, h:y - gap };
+}
+/* Place un rendu dans un cadre W x H sans le déformer, agrandi au plus de smax */
+function emboite(r, W, H, smax, ox){
+  var s = Math.min(W / r.w, H / r.h, smax || 1);
+  var vw = W / s, vh = H / s;
+  return '<svg x="' + (ox || 0) + '" y="0" width="' + W + '" height="' + H + '" viewBox="' + r1(-(vw - r.w) / 2) + ' '
+       + r1(-(vh - r.h) / 2) + ' ' + r1(vw) + ' ' + r1(vh) + '">' + r.svg + '</svg>';
+}
+/* Figure d'une question : même contenu à l'écran (600 x 380) et sur la fiche (200 x 160) */
+function figureDe(fabrique){
+  return function(o){
+    var fiche = !!(o && o.fiche);
+    var r = fabrique(fiche);
+    /* Fiche : le cadre de lp-fiche.js a un viewBox 200 x 160, mais la vignette
+       est élargie en paysage (FICHE_CSS) ; avec « meet », la zone visible
+       s'étend alors de x = -50 à x = 250. On l'occupe toute. */
+    return fiche ? emboite(r, 300, 160, 1, -50) : emboite(r, 600, 380, 1.35);
+  };
+}
+
+/* ═══ INTERPRÈTE ════════════════════════════════════════════════════════ */
+/* Une seule source de vérité : les réponses des défis sont calculées en
+   exécutant le script affiché, jamais recopiées à la main. */
+var PREC = { '+':1, '-':1, '*':2, '/':2 };
+var SYMFR = { '+':'+', '-':MOINS, '*':'×', '/':'÷' };
+var DX = [0, 1, 0, -1], DY = [1, 0, -1, 0];
+var DIRG = ['le haut', 'la droite', 'le bas', 'la gauche'];
+function nomCase(c, r){ return COLS.charAt(c - 1) + r; }
+
+function executer(bl, entrees, opt){
+  opt = opt || {};
+  entrees = entrees || [];
+  var g0 = opt.grille;
+  var env = {
+    vars:{}, ordre:[], ans:'', ie:0, dits:[], trace:[], expl:[], pas:0,
+    tor:{ x:0, y:0, dir:90, stylo:false, segs:[] },
+    gr: g0 ? { c:g0.c, r:g0.r, d:g0.d, chemin:[[g0.c, g0.r]] } : null
+  };
+  function val(n){ return Object.prototype.hasOwnProperty.call(env.vars, n) ? env.vars[n] : 0; }
+  function ev(e){
+    switch (e.k) {
+      case 'num': case 'txt': return e.v;
+      case 'var': return val(e.n);
+      case 'ans': return env.ans;
+      case 'op':
+        var a = Number(ev(e.a)), b = Number(ev(e.b));
+        if (e.o === '+') return a + b;
+        if (e.o === '-') return a - b;
+        if (e.o === '*') return a * b;
+        return a / b;
+      case 'sqrt': return Math.sqrt(Number(ev(e.a)));
+      case 'join': return chaine(ev(e.a)) + chaine(ev(e.b));
+      case 'cmp':
+        var x = ev(e.a), y = ev(e.b), nx = Number(x), ny = Number(y);
+        var num = !isNaN(nx) && !isNaN(ny) && String(x) !== '' && String(y) !== '';
+        if (e.o === '>') return num ? nx > ny : String(x) > String(y);
+        if (e.o === '<') return num ? nx < ny : String(x) < String(y);
+        return num ? Math.abs(nx - ny) < 1e-9 : String(x).toLowerCase() === String(y).toLowerCase();
+      case 'sens': return true;
+    }
+    return NaN;
+  }
+  /* Expression avec les valeurs du moment, en écriture française */
+  function sub(e, pp, droite){
+    switch (e.k) {
+      case 'num': return fr(e.v, 4);
+      case 'txt': return '« ' + esc(e.v) + ' »';
+      case 'var': return frv(val(e.n));
+      case 'ans': return frv(env.ans);
+      case 'op':
+        var p = PREC[e.o];
+        var s = sub(e.a, p, false) + ' ' + SYMFR[e.o] + ' ' + sub(e.b, p, true);
+        if (pp && (p < pp || (p === pp && droite))) s = '(' + s + ')';
+        return s;
+      case 'sqrt': return '√(' + sub(e.a) + ')';
+      case 'join': return sub(e.a) + ' et ' + sub(e.b);
+      case 'cmp': return sub(e.a) + ' ' + e.o + ' ' + sub(e.b);
+      case 'sens': return esc(e.t);
+    }
+    return '?';
+  }
+  function snap(b){
+    env.trace.push({
+      ln:b.ln, vars:copie(env.vars), ordre:env.ordre.slice(),
+      dit: env.dits.length ? env.dits[env.dits.length - 1] : '',
+      nseg:env.tor.segs.length, tor:{ x:env.tor.x, y:env.tor.y, dir:env.tor.dir },
+      gr: env.gr ? { c:env.gr.c, r:env.gr.r, d:env.gr.d, n:env.gr.chemin.length } : null,
+      nexpl:env.expl.length
+    });
+  }
+  function L(b){ return '<b>L' + b.ln + '</b> '; }
+  function run(list){ for (var i = 0; i < list.length; i++) exec(list[i]); }
+  function exec(b){
+    if (++env.pas > 4000) throw new Error('Script trop long');
+    var v, n, k, g;
+    switch (b.op) {
+      case 'flag':
+        env.expl.push(L(b) + 'Le programme démarre.'); break;
+      case 'ask':
+        env.ans = (env.ie < entrees.length) ? entrees[env.ie] : 0;
+        env.ie++;
+        env.expl.push(L(b) + 'On saisit ' + frv(env.ans) + ' : réponse = ' + frv(env.ans) + '.'); break;
+      case 'set':
+        v = ev(b.e);
+        var simple = (b.e.k === 'num' || b.e.k === 'var' || b.e.k === 'ans' || b.e.k === 'txt');
+        env.expl.push(L(b) + esc(b.v) + ' = ' + (simple ? frv(v) : sub(b.e) + ' = ' + frv(v)));
+        if (!Object.prototype.hasOwnProperty.call(env.vars, b.v)) env.ordre.push(b.v);
+        env.vars[b.v] = v; break;
+      case 'say':
+        v = chaine(ev(b.e));
+        env.dits.push(v);
+        env.expl.push(L(b) + 'Le lutin dit « ' + esc(v) + ' »' + (b.s !== undefined ? ' pendant ' + b.s + ' s.' : '.')); break;
+      case 'rep':
+        n = Math.round(Number(ev(b.n)));
+        env.expl.push(L(b) + 'On répète ' + n + ' fois les blocs placés à l\'intérieur.');
+        snap(b);
+        for (k = 0; k < n; k++) run(b.body);
+        return;
+      case 'if':
+        v = !!ev(b.c);
+        env.expl.push(L(b) + 'Test : ' + sub(b.c) + ' ? ' + (v ? 'VRAI : on fait « alors ».' : (b.els ? 'FAUX : on fait « sinon ».' : 'FAUX : on saute le bloc.')));
+        snap(b);
+        if (v) run(b.body); else if (b.els) run(b.els);
+        return;
+      case 'move':
+        n = Number(ev(b.n));
+        var ra = env.tor.dir * Math.PI / 180;
+        var nx = env.tor.x + n * Math.sin(ra), ny = env.tor.y + n * Math.cos(ra);
+        if (env.tor.stylo) env.tor.segs.push([env.tor.x, env.tor.y, nx, ny]);
+        env.tor.x = nx; env.tor.y = ny;
+        env.expl.push(L(b) + 'Le lutin avance de ' + frv(n) + ' pas' + (env.tor.stylo ? ' en traçant.' : ' sans tracer.')); break;
+      case 'turn':
+        n = Number(ev(b.a));
+        env.tor.dir = ((env.tor.dir + (b.d === 'd' ? n : -n)) % 360 + 360) % 360;
+        env.expl.push(L(b) + 'Le lutin pivote de ' + frv(n) + '° vers la ' + (b.d === 'd' ? 'droite' : 'gauche') + '.'); break;
+      case 'point':
+        env.tor.dir = Number(ev(b.a));
+        env.expl.push(L(b) + 'Le lutin s\'oriente à ' + frv(env.tor.dir) + '° (0 = vers le haut, 90 = vers la droite).'); break;
+      case 'pd':
+        env.tor.stylo = true;
+        env.expl.push(L(b) + 'Le stylo est posé : les déplacements laissent une trace.'); break;
+      case 'pu':
+        env.tor.stylo = false;
+        env.expl.push(L(b) + 'Le stylo est relevé.'); break;
+      case 'gmove':
+        if (!env.gr) env.gr = { c:1, r:1, d:0, chemin:[[1, 1]] };
+        g = env.gr; n = Math.round(Number(ev(b.n)));
+        for (k = 0; k < n; k++) { g.c += DX[g.d]; g.r += DY[g.d]; g.chemin.push([g.c, g.r]); }
+        env.expl.push(L(b) + 'Avance de ' + n + ' case' + (n > 1 ? 's' : '') + ' vers ' + DIRG[g.d] + ' : case ' + nomCase(g.c, g.r) + '.'); break;
+      case 'gturn':
+        if (!env.gr) env.gr = { c:1, r:1, d:0, chemin:[[1, 1]] };
+        g = env.gr; g.d = (g.d + (b.d === 'd' ? 1 : 3)) % 4;
+        env.expl.push(L(b) + 'Pivote sur place, sans changer de case : orienté vers ' + DIRG[g.d] + '.'); break;
+      case 'act':
+        env.expl.push(L(b) + esc(b.vide ? '?' : b.t) + '.'); break;
+    }
+    snap(b);
+  }
+  run(bl);
+  return env;
+}
+
+/* ═══ SCÈNES : TRACÉ DU STYLO, QUADRILLAGE, ALGORIGRAMME ═══════════════ */
+function dessinTortue(segs, tor, taille, legende){
+  var pts = [[0, 0]], i;
+  for (i = 0; i < segs.length; i++) { pts.push([segs[i][0], segs[i][1]]); pts.push([segs[i][2], segs[i][3]]); }
+  if (tor) pts.push([tor.x, tor.y]);
+  var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (i = 0; i < pts.length; i++) {
+    minx = Math.min(minx, pts[i][0]); maxx = Math.max(maxx, pts[i][0]);
+    miny = Math.min(miny, pts[i][1]); maxy = Math.max(maxy, pts[i][1]);
+  }
+  var bw = Math.max(maxx - minx, 1), bh = Math.max(maxy - miny, 1), m = 20;
+  var s = Math.min((taille - 2 * m) / bw, (taille - 2 * m) / bh, 2.2);
+  var W = Math.max(bw * s + 2 * m, 90), H = Math.max(bh * s + 2 * m, 90);
+  var ox = (W - bw * s) / 2, oy = (H - bh * s) / 2;
+  function X(x){ return r1(ox + (x - minx) * s); }
+  function Y(y){ return r1(oy + (maxy - y) * s); }
+  var o = '<rect x="0" y="0" width="' + r1(W) + '" height="' + r1(H) + '" rx="6" fill="#fff" stroke="#d8d6ce"/>';
+  for (i = 0; i < segs.length; i++) {
+    o += '<line x1="' + X(segs[i][0]) + '" y1="' + Y(segs[i][1]) + '" x2="' + X(segs[i][2]) + '" y2="' + Y(segs[i][3])
+       + '" stroke="#0B8E69" stroke-width="3" stroke-linecap="round"/>';
+  }
+  o += '<circle cx="' + X(0) + '" cy="' + Y(0) + '" r="3.5" fill="#1a1917"/>';
+  if (tor) {
+    var a = tor.dir * Math.PI / 180, cx = +X(tor.x), cy = +Y(tor.y);
+    var ux = Math.sin(a), uy = -Math.cos(a);
+    o += '<polygon points="' + r1(cx + ux * 11) + ',' + r1(cy + uy * 11) + ' ' + r1(cx - ux * 6 - uy * 7) + ',' + r1(cy - uy * 6 + ux * 7)
+       + ' ' + r1(cx - ux * 6 + uy * 7) + ',' + r1(cy - uy * 6 - ux * 7) + '" fill="#FFAB19" stroke="#CF8B17" stroke-width="1.5"/>';
+  }
+  if (legende) {
+    o += '<text x="' + r1(W / 2) + '" y="' + r1(H + 18) + '" text-anchor="middle" font-size="14" font-weight="700"'
+       + ' fill="#1a1917" font-family="Arial,Helvetica,sans-serif">' + esc(legende) + '</text>';
+  }
+  return { svg:o, w:W, h:H + (legende ? 24 : 0) };
+}
+
+function fleche(cx, cy, d, coul, t){
+  var ux = DX[d], uy = -DY[d];
+  return '<polygon points="' + r1(cx + ux * t) + ',' + r1(cy + uy * t) + ' ' + r1(cx - ux * t * 0.6 - uy * t * 0.7) + ','
+       + r1(cy - uy * t * 0.6 + ux * t * 0.7) + ' ' + r1(cx - ux * t * 0.6 + uy * t * 0.7) + ',' + r1(cy - uy * t * 0.6 - ux * t * 0.7)
+       + '" fill="' + coul + '" stroke="#1a1917" stroke-width="1"/>';
+}
+/* Quadrillage : colonnes A, B, C… ; lignes 1 (en bas) à nr (en haut) */
+function dessinGrille(nc, nr, dep, opt){
+  opt = opt || {};
+  var cs = 30, ml = 24, mt = 6, mb = 24, i, c, r;
+  var W = ml + nc * cs + 6, H = mt + nr * cs + mb;
+  function cx(col){ return ml + (col - 0.5) * cs; }
+  function cy(row){ return mt + (nr - row + 0.5) * cs; }
+  var o = '<rect x="' + ml + '" y="' + mt + '" width="' + (nc * cs) + '" height="' + (nr * cs) + '" fill="#fff" stroke="#55534e" stroke-width="1.5"/>';
+  for (i = 1; i < nc; i++) o += '<line x1="' + (ml + i * cs) + '" y1="' + mt + '" x2="' + (ml + i * cs) + '" y2="' + (mt + nr * cs) + '" stroke="#c9c7bf"/>';
+  for (i = 1; i < nr; i++) o += '<line x1="' + ml + '" y1="' + (mt + i * cs) + '" x2="' + (ml + nc * cs) + '" y2="' + (mt + i * cs) + '" stroke="#c9c7bf"/>';
+  for (c = 1; c <= nc; c++) o += '<text x="' + cx(c) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#55534e" font-family="Arial,Helvetica,sans-serif">' + COLS.charAt(c - 1) + '</text>';
+  for (r = 1; r <= nr; r++) o += '<text x="' + (ml - 7) + '" y="' + (cy(r) + 5) + '" text-anchor="end" font-size="14" font-weight="700" fill="#55534e" font-family="Arial,Helvetica,sans-serif">' + r + '</text>';
+  if (opt.chemin && opt.chemin.length > 1) {
+    var p = [];
+    for (i = 0; i < opt.chemin.length; i++) p.push(cx(opt.chemin[i][0]) + ',' + cy(opt.chemin[i][1]));
+    o += '<polyline points="' + p.join(' ') + '" fill="none" stroke="#4C97FF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>';
+  }
+  o += '<rect x="' + (cx(dep.c) - cs / 2 + 2) + '" y="' + (cy(dep.r) - cs / 2 + 2) + '" width="' + (cs - 4) + '" height="' + (cs - 4) + '" rx="4" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.5"/>';
+  if (opt.pos) o += fleche(cx(opt.pos.c), cy(opt.pos.r), opt.pos.d, '#FFAB19', 11);
+  else o += fleche(cx(dep.c), cy(dep.r), dep.d, '#FFAB19', 11);
+  return { svg:o, w:W, h:H };
+}
+
+function couper(t, n){
+  var mots = String(t).split(' '), lignes = [], cur = '', i;
+  for (i = 0; i < mots.length; i++) {
+    if (cur && (cur + ' ' + mots[i]).length > n) { lignes.push(cur); cur = mots[i]; }
+    else cur = cur ? cur + ' ' + mots[i] : mots[i];
+  }
+  if (cur) lignes.push(cur);
+  return lignes;
+}
+function dessinAlgo(a){
+  var o = '', F = 12.5, cx = 104, bw = 184, rx = 318, rbw = 156, y = 4, i;
+  function txtL(xc, yc, lignes){
+    var s = '', k, y0 = yc - (lignes.length - 1) * 7.5;
+    for (k = 0; k < lignes.length; k++) {
+      s += '<text x="' + xc + '" y="' + r1(y0 + k * 15 + 4.5) + '" text-anchor="middle" font-size="' + F
+         + '" font-weight="700" fill="#1a1917" font-family="Arial,Helvetica,sans-serif">' + esc(lignes[k]) + '</text>';
+    }
+    return s;
+  }
+  function boite(xc, yt, w, t, forme){
+    var lg = couper(t, forme === 'oval' ? 20 : 25), h = Math.max(30, 14 + lg.length * 15);
+    o += '<rect x="' + r1(xc - w / 2) + '" y="' + r1(yt) + '" width="' + w + '" height="' + h + '" rx="' + (forme === 'oval' ? h / 2 : 3)
+       + '" fill="' + (forme === 'oval' ? '#EEEDFE' : '#fff') + '" stroke="#55534e" stroke-width="1.6"/>' + txtL(xc, yt + h / 2, lg);
+    return h;
+  }
+  function trait(x1, y1, x2, y2){ o += '<line x1="' + r1(x1) + '" y1="' + r1(y1) + '" x2="' + r1(x2) + '" y2="' + r1(y2) + '" stroke="#55534e" stroke-width="1.6"/>'; }
+  function pointe(x, yy, d){
+    var p = d === 'b' ? [x - 5, yy - 8, x + 5, yy - 8] : [x + 8, yy - 5, x + 8, yy + 5];
+    o += '<polygon points="' + x + ',' + yy + ' ' + p[0] + ',' + p[1] + ' ' + p[2] + ',' + p[3] + '" fill="#55534e"/>';
+  }
+  function versBas(x, y1, y2){ trait(x, y1, x, y2); pointe(x, y2, 'b'); }
+  function etiq(x, yy, t, anc){ o += '<text x="' + x + '" y="' + yy + '" font-size="12.5" font-weight="700" fill="#A32D2D" font-family="Arial,Helvetica,sans-serif"' + (anc ? ' text-anchor="' + anc + '"' : '') + '>' + t + '</text>'; }
+
+  y += boite(cx, y, 110, 'Début', 'oval');
+  versBas(cx, y, y + 16); y += 16;
+  if (a.pre) { y += boite(cx, y, bw, a.pre, 'rect'); versBas(cx, y, y + 16); y += 16; }
+  var dh = 74, dw = 196, yD = y + dh / 2;
+  o += '<polygon points="' + cx + ',' + y + ' ' + (cx + dw / 2) + ',' + yD + ' ' + cx + ',' + (y + dh) + ' ' + (cx - dw / 2) + ',' + yD
+     + '" fill="#FFF4D6" stroke="#55534e" stroke-width="1.6"/>' + txtL(cx, yD, couper(a.cond + ' ?', 17));
+  var yBas = y + dh;
+  /* Branche Oui, à droite */
+  trait(cx + dw / 2, yD, rx, yD);
+  etiq(cx + dw / 2 + 8, yD - 6, 'Oui');
+  var yo = yD;
+  for (i = 0; i < a.oui.length; i++) { versBas(rx, yo, yo + 18); yo += 18; yo += boite(rx, yo, rbw, a.oui[i], 'rect'); }
+  /* Branche Non, vers le bas */
+  var yn = yBas;
+  etiq(cx - 8, yBas + 14, 'Non', 'end');
+  for (i = 0; i < a.non.length; i++) { versBas(cx, yn, yn + 18); yn += 18; yn += boite(cx, yn, bw, a.non[i], 'rect'); }
+  var yM = Math.max(yo, yn) + 20;
+  trait(rx, yo, rx, yM); trait(rx, yM, cx + 1, yM); pointe(cx + 1, yM, 'g');
+  trait(cx, yn, cx, yM);
+  versBas(cx, yM, yM + 16); y = yM + 16;
+  if (a.post) { y += boite(cx, y, bw, a.post, 'rect'); versBas(cx, y, y + 16); y += 16; }
+  y += boite(cx, y, 110, 'Fin', 'oval');
+  return { svg:o, w:rx + rbw / 2 + 4, h:y + 4 };
+}
+
+/* ═══ CONTEXTES DE PROGRAMMES (tirés des sujets) ════════════════════════ */
+function rolesDe(t){
+  var out = [], i, b;
+  for (i = 0; i < t.bl.length; i++) {
+    b = t.bl[i];
+    if (b.op === 'set' && t.sens[b.v]) out.push({ ln:b.ln, texte:t.sens[b.v], simple:(b.e.k === 'ans') });
+  }
+  return out;
+}
+function blocDit(bl){
+  for (var i = bl.length - 1; i >= 0; i--) if (bl[i].op === 'say') return bl[i];
+  return null;
+}
+function ligneDuTag(bl, tag){
+  var trouve = 0;
+  function cherche(e){
+    if (!e || typeof e !== 'object') return false;
+    if (e.k === 'num' && e.tag === tag) return true;
+    return cherche(e.a) || cherche(e.b) || cherche(e.e) || cherche(e.n) || cherche(e.c);
+  }
+  (function parcours(l){
+    for (var i = 0; i < l.length && !trouve; i++) {
+      if (cherche(l[i].e) || cherche(l[i].n) || cherche(l[i].a) || cherche(l[i].c)) trouve = l[i].ln;
+      if (l[i].body) parcours(l[i].body);
+      if (l[i].els) parcours(l[i].els);
+    }
+  })(bl);
+  return trouve;
+}
+/* Remplace les nombres étiquetés par des cases vides numérotées */
+function vider(bl, tags){
+  function rempl(e){
+    if (!e || typeof e !== 'object') return e;
+    if (e.k === 'num' && tags.indexOf(e.tag) >= 0) return BL(tags.indexOf(e.tag));
+    var k;
+    for (k in e) if (Object.prototype.hasOwnProperty.call(e, k) && e[k] && typeof e[k] === 'object' && k !== 'body' && k !== 'els') e[k] = rempl(e[k]);
+    return e;
+  }
+  var c = clone(bl);
+  (function parcours(l){
+    for (var i = 0; i < l.length; i++) {
+      rempl(l[i]);
+      if (l[i].body) parcours(l[i].body);
+      if (l[i].els) parcours(l[i].els);
+    }
+  })(c);
+  return c;
+}
+
+function tplValise(o){
+  o = o || {};
+  var s = (o.s !== undefined) ? o.s : pick([10, 12, 15, 20]);
+  var p = (o.p !== undefined) ? o.p : pick([8.5, 9.9, 10.7, 12.3, 15]);
+  var bl = numeroter([FLAG(), ASK('Quelle est la masse de la valise (en kg) ?'), SET('masse', ANS),
+    SET('surpoids', OP('-', V('masse'), N(s, 's'))),
+    SET('montant', OP('*', V('surpoids'), N(p, 'p'))),
+    SAY(J(T('Montant à payer : '), V('montant')), 5)]);
+  return {
+    bl:bl, sortie:'montant', unite:'€', label:'Montant =',
+    contexte:"Une compagnie aérienne calcule avec ce programme le supplément à payer pour une valise trop lourde en cabine.",
+    sens:{ masse:'la masse de la valise, en kg', surpoids:'la masse en trop, en kg', montant:'le montant à payer pour la masse en trop, en €' },
+    leurres:["le prix d'un kilogramme en trop", 'la masse autorisée en cabine'],
+    lectures:[
+      { q:"Quel est le prix (en €) d'un kilogramme en trop ?", unite:'€', v:p, tag:'p' },
+      { q:'Au-delà de quelle masse (en kg) un supplément est-il demandé ?', unite:'kg', v:s, tag:'s' }
+    ],
+    entree:function(){ return [s + rand(1, 12) / 2]; },
+    question:function(e){ return 'On saisit ' + fr(e[0]) + ' kg. Quel montant le programme affiche-t-il ?'; },
+    variante:function(){
+      var s2 = pick(sauf([18, 20, 23, 25], s)), p2 = pick(sauf([7.5, 9.5, 10.7, 11.2, 14], p));
+      return { phrase:'Pour une valise en soute, le supplément est demandé au-delà de ' + fr(s2) + ' kg, au prix de ' + fr(p2) + ' € par kilogramme en trop.',
+               tags:['s', 'p'], vals:[s2, p2], roles:['la masse autorisée', 'le prix du kilogramme en trop'],
+               seul:{ tag:'p', phrase:'Seul le prix du kilogramme en trop change : il passe à ' + fr(p2) + ' €.' } };
+    }
+  };
+}
+
+function tplPanneaux(o){
+  o = o || {};
+  var pA = (o.pA !== undefined) ? o.pA : pick([90, 95, 110, 120]);
+  var pB = (o.pB !== undefined) ? o.pB : pick([130, 140, 150, 160]);
+  /* Script du sujet 2025 (métropole), à l'identique de structure */
+  var bl = numeroter([FLAG(), ASK('Quel est le nombre de panneaux A ?'), SET('A', ANS),
+    ASK('Quel est le nombre de panneaux B ?'), SET('B', ANS),
+    SET('prix', OP('+', OP('*', V('A'), N(pA, 'pA')), OP('*', V('B'), N(pB, 'pB')))),
+    SAY(J(T('Le montant de la commande est '), J(V('prix'), T(' euros'))))]);
+  return {
+    bl:bl, sortie:'prix', unite:'€', label:'Montant =',
+    contexte:'Un installateur de panneaux solaires calcule le montant de ses commandes avec ce programme.',
+    sens:{ A:'le nombre de panneaux de type A', B:'le nombre de panneaux de type B',
+           prix:'le montant total de la commande, en €' },
+    leurres:["le prix d'un seul panneau de type A", 'le nombre total de panneaux commandés', 'le prix des panneaux de type B seulement'],
+    lectures:[
+      { q:"Quel est le prix (en €) d'un panneau de type A ?", unite:'€', v:pA, tag:'pA' },
+      { q:"Quel est le prix (en €) d'un panneau de type B ?", unite:'€', v:pB, tag:'pB' }
+    ],
+    entree:function(){ return [rand(2, 12), rand(2, 12)]; },
+    question:function(e){ return "L'installateur commande " + e[0] + ' panneaux A et ' + e[1] + ' panneaux B. Quel montant le programme affiche-t-il ?'; },
+    variante:function(){
+      var a2 = pick(sauf([85, 90, 100, 105], pA)), b2 = pick(sauf([135, 145, 150, 155], pB));
+      return { phrase:'Un second fournisseur vend le panneau A à ' + a2 + ' € et le panneau B à ' + b2 + ' €.',
+               tags:['pA', 'pB'], vals:[a2, b2], roles:['le prix du panneau A', 'le prix du panneau B'],
+               seul:{ tag:'pB', phrase:'Le fournisseur augmente seulement le panneau B, qui passe à ' + b2 + ' €.' } };
+    }
+  };
+}
+
+function tplConfiseur(o){
+  o = o || {};
+  var pb = (o.pb !== undefined) ? o.pb : pick([7, 7.5, 8, 9]);
+  var pf = (o.pf !== undefined) ? o.pf : pick([4, 5, 6]);
+  var bl = numeroter([FLAG(), ASK('Nombre de boîtes de chocolats ?'), SET('boites', ANS),
+    ASK('Masse de pâtes de fruits (en g) ?'), SET('masse', ANS),
+    SET('prix', OP('+', OP('*', V('boites'), N(pb, 'pb')), OP('*', OP('/', V('masse'), N(100)), N(pf, 'pf')))),
+    SAY(J(T('Prix : '), V('prix')), 3)]);
+  return {
+    bl:bl, sortie:'prix', unite:'€', label:'Prix =',
+    contexte:'Un confiseur vend des boîtes de chocolats et des pâtes de fruits au poids. Il calcule le prix des commandes avec ce programme.',
+    sens:{ boites:'le nombre de boîtes de chocolats', masse:'la masse de pâtes de fruits, en g', prix:'le prix total de la commande, en €' },
+    leurres:['le prix des chocolats seulement', 'le prix de 100 g de pâtes de fruits'],
+    lectures:[
+      { q:"Quel est le prix (en €) d'une boîte de chocolats ?", unite:'€', v:pb, tag:'pb' },
+      { q:'Quel est le prix (en €) de 100 g de pâtes de fruits ?', unite:'€', v:pf, tag:'pf' }
+    ],
+    entree:function(){ return [rand(1, 6), pick([100, 200, 250, 300, 400, 500])]; },
+    question:function(e){ return 'Un client prend ' + e[0] + ' boîte' + (e[0] > 1 ? 's' : '') + ' de chocolats et ' + e[1] + ' g de pâtes de fruits. Quel prix le programme affiche-t-il ?'; },
+    variante:function(){
+      var b2 = pick(sauf([6.5, 8, 8.5, 10], pb)), f2 = pick(sauf([3.5, 4.5, 5, 7], pf));
+      return { phrase:'Le confiseur change ses tarifs : ' + fr(b2) + ' € la boîte de chocolats et ' + fr(f2) + ' € les 100 g de pâtes de fruits.',
+               tags:['pb', 'pf'], vals:[b2, f2], roles:["le prix d'une boîte", 'le prix de 100 g de pâtes de fruits'],
+               seul:{ tag:'pb', phrase:'Seule la boîte de chocolats change de prix : ' + fr(b2) + ' €.' } };
+    }
+  };
+}
+
+function tplTaxi(o){
+  o = o || {};
+  var pc = (o.pc !== undefined) ? o.pc : pick([2.8, 3.5, 4, 4.2]);
+  var pk = (o.pk !== undefined) ? o.pk : pick([1.2, 1.5, 1.8, 2.1]);
+  var bl = numeroter([FLAG(), ASK('Distance parcourue (en km) ?'), SET('km', ANS),
+    SET('prix', OP('+', N(pc, 'pc'), OP('*', V('km'), N(pk, 'pk')))),
+    SAY(J(T('Prix de la course : '), V('prix')), 4)]);
+  return {
+    bl:bl, sortie:'prix', unite:'€', label:'Prix =',
+    contexte:'Une compagnie de taxis calcule le prix des courses avec ce programme : une prise en charge, plus un prix par kilomètre.',
+    sens:{ km:'la distance parcourue, en km', prix:'le prix de la course, en €' },
+    leurres:["le prix d'un kilomètre", 'le montant de la prise en charge'],
+    lectures:[
+      { q:'Quel est le montant (en €) de la prise en charge ?', unite:'€', v:pc, tag:'pc' },
+      { q:"Quel est le prix (en €) d'un kilomètre parcouru ?", unite:'€', v:pk, tag:'pk' }
+    ],
+    entree:function(){ return [rand(3, 25)]; },
+    question:function(e){ return 'La course fait ' + e[0] + ' km. Quel prix le programme affiche-t-il ?'; },
+    variante:function(){
+      var c2 = pick(sauf([3, 4.5, 5, 6], pc)), k2 = pick(sauf([1.6, 2, 2.4, 2.5], pk));
+      return { phrase:'La nuit, la prise en charge passe à ' + fr(c2) + ' € et le kilomètre à ' + fr(k2) + ' €.',
+               tags:['pc', 'pk'], vals:[c2, k2], roles:['la prise en charge', 'le prix du kilomètre'],
+               seul:{ tag:'pk', phrase:'Seul le prix du kilomètre change : il passe à ' + fr(k2) + ' €.' } };
+    }
+  };
+}
+
+function descOp(o, k){
+  if (o === '*') return 'Elle multiplie le nombre par ' + k + '.';
+  if (o === '+') return 'Elle ajoute ' + k + ' au nombre.';
+  return 'Elle soustrait ' + k + ' au nombre.';
+}
+function etapesAuHasard(n){
+  var types = shuffle(['*', '+', '-']), st = [], i;
+  for (i = 0; i < n; i++) {
+    var o = types[i % 3];
+    st.push([o, o === '*' ? rand(2, 9) : rand(2, 12)]);
+  }
+  return st;
+}
+function tplProg(st, varN){
+  st = st || etapesAuHasard(Math.random() < 0.7 ? 2 : 3);
+  var vn = varN || 'x';
+  var bl = [FLAG(), ASK('Choisir un nombre'), SET(vn, ANS)], i;
+  for (i = 0; i < st.length; i++) bl.push(SET(vn, OP(st[i][0], V(vn), N(st[i][1]))));
+  bl.push(SAY(J(T('Le résultat est '), V(vn)), 2));
+  numeroter(bl);
+  var roles = [];
+  for (i = 0; i < st.length; i++) roles.push({ ln:bl[3 + i].ln, texte:descOp(st[i][0], st[i][1]), op:st[i] });
+  return {
+    bl:bl, st:st, sortie:vn, unite:'', label:'Résultat =',
+    contexte:'Voici un programme de calcul réalisé avec Scratch.',
+    roles:roles, prog:true,
+    entree:function(){ return [rand(2, 12)]; },
+    question:function(e){ return 'On choisit le nombre ' + e[0] + '. Quel résultat le lutin affiche-t-il ?'; }
+  };
+}
+
+function tplCondValise(o){
+  o = o || {};
+  var s = (o.s !== undefined) ? o.s : pick([10, 12, 15, 20]);
+  var p = (o.p !== undefined) ? o.p : pick([8.5, 10.7, 12.3, 15]);
+  var bl = numeroter([FLAG(), ASK('Quelle est la masse de la valise (en kg) ?'), SET('masse', ANS),
+    IF(CMP('>', V('masse'), N(s)),
+       [SET('supplement', OP('*', OP('-', V('masse'), N(s)), N(p)))],
+       [SET('supplement', N(0))]),
+    SAY(J(T('Supplément : '), V('supplement')), 3)]);
+  return {
+    bl:bl, sortie:'supplement', unite:'€', label:'Supplément =', s:s,
+    contexte:'Le programme calcule le supplément à payer pour une valise en cabine.',
+    entree:function(){
+      var t = Math.random();
+      if (t < 0.15) return [s];
+      return [t < 0.5 ? s - rand(1, 8) / 2 : s + rand(1, 10) / 2];
+    },
+    question:function(e){ return 'On saisit ' + fr(e[0]) + ' kg. Quel supplément le programme affiche-t-il ?'; }
+  };
+}
+
+function tplReduc(o){
+  o = o || {};
+  var pu = (o.pu !== undefined) ? o.pu : pick([8, 12, 15, 25]);
+  var seuil = (o.seuil !== undefined) ? o.seuil : pick([50, 80, 100, 150]);
+  var fixe = (o.fixe !== undefined) ? o.fixe : (Math.random() < 0.6);
+  var r = (o.r !== undefined) ? o.r : pick([5, 10, 15]);
+  var bl = numeroter([FLAG(), ASK("Nombre d'articles ?"), SET('n', ANS),
+    SET('total', OP('*', V('n'), N(pu))),
+    IF(CMP('>', V('total'), N(seuil)), [SET('total', fixe ? OP('-', V('total'), N(r)) : OP('*', V('total'), N(0.9)))]),
+    SAY(J(T('À payer : '), V('total')), 3)]);
+  return {
+    bl:bl, sortie:'total', unite:'€', label:'À payer =', pu:pu, seuil:seuil, fixe:fixe, r:r,
+    contexte:'Un magasin vend des articles à ' + fr(pu) + ' € pièce et accorde une réduction aux gros achats.',
+    entree:function(){ return [rand(1, Math.ceil(2 * seuil / pu))]; },
+    question:function(e){ return 'Un client achète ' + e[0] + ' article' + (e[0] > 1 ? 's' : '') + '. Quel montant le programme affiche-t-il ?'; }
+  };
+}
+
+function tplRadar(o){
+  o = o || {};
+  var lim = (o.lim !== undefined) ? o.lim : pick([30, 50, 80, 90, 110]);
+  var bl = numeroter([FLAG(), ASK('Vitesse mesurée (en km/h) ?'), SET('vitesse', ANS),
+    IF(CMP('>', V('vitesse'), N(lim)), [SAY(T('Flashé !'), 2)], [SAY(T('Bonne route !'), 2)])]);
+  return { bl:bl, lim:lim, contexte:'Un radar pédagogique affiche un message selon la vitesse mesurée.' };
+}
+
+function scriptPoly(n, a, L, vide){
+  return numeroter([FLAG(), PD(),
+    REP(vide === 'rep' ? BL(null) : N(n), [MOVE(N(L)), TURN('d', vide === 'angle' ? BL(null) : N(a))]),
+    PU()]);
+}
+function scriptEscalier(k, h, l){
+  return numeroter([FLAG(), POINT(N(0)), PD(),
+    REP(N(k), [MOVE(N(h)), TURN('d', N(90)), MOVE(N(l)), TURN('g', N(90))]),
+    PU()]);
+}
+var POLY = { 3:'triangle équilatéral', 4:'carré', 5:'pentagone régulier', 6:'hexagone régulier', 8:'octogone régulier', 10:'décagone régulier' };
+var POLY_N = [3, 4, 5, 6, 8, 10];
+
+/* ═══ QUESTIONS À CHOIX : les propositions sont écrites dans l'énoncé ═══ */
+/* Ainsi la fiche imprimée les porte aussi ; les boutons ne montrent que la lettre. */
+function qcm(q, question, options, bon){
+  q.type = 'choix';
+  q.choix = [];
+  var liste = [], i;
+  for (i = 0; i < options.length; i++) {
+    q.choix.push({ val:QCM[i], label:QCM[i] });
+    liste.push('<b>' + QCM[i] + '</b> : ' + esc(options[i]));
+  }
+  q.reponse = QCM[bon];
+  q.reponseTexte = QCM[bon] + ' : ' + options[bon];
+  q.enonce = '';
+  q.cotes = (q.cotes ? q.cotes + '<br>' : '') + '<b>' + question + '</b><br><span class="qcm">' + liste.join('<br>') + '</span>';
+  return q;
+}
+/* Mélange une bonne réponse et des leurres, renvoie { options, bon } */
+function melangeOptions(bonne, leurres, n){
+  var vus = {}, opts = [bonne], i;
+  vus[bonne] = true;
+  for (i = 0; i < leurres.length && opts.length < (n || 4); i++) {
+    if (!vus[leurres[i]]) { vus[leurres[i]] = true; opts.push(leurres[i]); }
+  }
+  opts = shuffle(opts);
+  return { options:opts, bon:opts.indexOf(bonne) };
+}
+
+/* ═══ GÉNÉRATEURS DU DÉFI ═══════════════════════════════════════════════ */
+var TPL_CALC = [tplValise, tplPanneaux, tplConfiseur, tplTaxi];
+
+/* 1. Exécuter */
+function genCalc(){
+  var t = (Math.random() < 0.3) ? tplProg() : pick(TPL_CALC)();
+  var e = t.entree(), env = executer(t.bl, e), v = env.vars[t.sortie];
+  return {
+    cotes:t.contexte, enonce:t.question(e), label:t.label, unite:t.unite,
+    reponse:v, tol:0.01, reponseTexte:fr(v, 3) + (t.unite ? ' ' + t.unite : ''),
+    detail:'<br>' + env.expl.slice(1).join('<br>'),
+    figure:figureDe(function(){ return rendreScript(t.bl); })
+  };
+}
+
+/* 2. Lire un script */
+function genLire(){
+  var t = (Math.random() < 0.25) ? tplProg() : pick(TPL_CALC)();
+  var dit = blocDit(t.bl), q = { cotes:t.contexte, figure:figureDe(function(){ return rendreScript(t.bl); }) };
+  var sorte = pick(['role', 'role', 'role', 'ligne', 'duree', 'lecture', 'lecture']);
+  if (t.prog && sorte === 'lecture') sorte = 'role';
+  if (sorte === 'duree' && dit.s === undefined) sorte = 'ligne';
+
+  if (sorte === 'role') {
+    var roles = t.prog ? t.roles : rolesDe(t), cand = [], i;
+    for (i = 0; i < roles.length; i++) if (!roles[i].simple) cand.push(roles[i]);
+    var r = pick(cand.length ? cand : roles), leurres = [];
+    if (t.prog) {
+      var o = r.op[0], k = r.op[1];
+      var autres = sauf(['*', '+', '-'], o);
+      leurres = [descOp(autres[0], k), descOp(autres[1], k), descOp(o, k + 1), descOp(o, Math.max(2, k - 1))];
+    } else {
+      for (i = 0; i < roles.length; i++) if (roles[i].ln !== r.ln) leurres.push(roles[i].texte);
+      leurres = shuffle(leurres).concat(t.leurres);
+    }
+    var m = melangeOptions(r.texte, leurres);
+    qcm(q, (t.prog ? 'Que fait la ligne ' : 'Que calcule la ligne ') + r.ln + ' du programme ?', m.options, m.bon);
+    q.detail = 'La ligne ' + r.ln + ' donne une nouvelle valeur à la variable qu\'elle modifie : ' + esc(r.texte.charAt(0).toLowerCase() + r.texte.slice(1));
+    return q;
+  }
+  if (sorte === 'ligne') {
+    q.enonce = 'Donner le numéro de la ligne qui affiche le résultat à l\'écran.';
+    q.label = 'Ligne'; q.unite = ''; q.reponse = dit.ln; q.tol = 0; q.reponseTexte = 'ligne ' + dit.ln;
+    q.detail = 'C\'est le bloc violet « dire … », ligne ' + dit.ln + ' : c\'est lui qui fait parler le lutin. Les lignes « mettre … à … » calculent sans rien afficher.';
+    return q;
+  }
+  if (sorte === 'duree') {
+    q.enonce = 'Pendant combien de secondes le résultat reste-t-il affiché ?';
+    q.label = 'Durée ='; q.unite = 's'; q.reponse = dit.s; q.tol = 0; q.reponseTexte = dit.s + ' s';
+    q.detail = 'Ligne ' + dit.ln + ' : « dire … pendant ' + dit.s + ' secondes ».';
+    return q;
+  }
+  var lec = pick(t.lectures);
+  q.enonce = lec.q + ' Le lire dans le programme.';
+  q.label = '='; q.unite = lec.unite; q.reponse = lec.v; q.tol = 0;
+  q.reponseTexte = fr(lec.v) + ' ' + lec.unite;
+  q.detail = 'On le lit ligne ' + ligneDuTag(t.bl, lec.tag) + ' : ' + scr(lec.v) + ' dans Scratch, soit ' + fr(lec.v) + ' ' + lec.unite + '.';
+  return q;
+}
+
+/* 3. Compléter / modifier */
+function genCompl(){
+  var t = pick(TPL_CALC)(), v = t.variante();
+  if (Math.random() < 0.35) {
+    var ln = ligneDuTag(t.bl, v.seul.tag);
+    return {
+      cotes:t.contexte + '<br>' + v.seul.phrase, enonce:'Quel est le numéro de la seule ligne à modifier ?',
+      label:'Ligne', unite:'', reponse:ln, tol:0, reponseTexte:'ligne ' + ln,
+      detail:'Le nombre qui change se trouve ligne ' + ln + '. Les autres lignes restent valables.',
+      figure:figureDe(function(){ return rendreScript(t.bl); })
+    };
+  }
+  var bl2 = vider(t.bl, v.tags), champs = [], det = [], i;
+  for (i = 0; i < v.tags.length; i++) {
+    champs.push({ label:'Case ' + libBlanc(i), reponse:v.vals[i], tol:0, unite:'' });
+    det.push('Case ' + libBlanc(i) + ' : ' + fr(v.vals[i]) + ' (' + v.roles[i] + ', écrit ' + scr(v.vals[i]) + ' dans Scratch)');
+  }
+  return {
+    type:'multi', cotes:v.phrase, enonce:'Compléter les cases du programme pour ce nouveau tarif.',
+    champs:champs, reponseTexte:det.join(' ; ').replace(/ \(.*?\)/g, ''),
+    detail:'<br>' + det.join('<br>'),
+    figure:figureDe(function(){ return rendreScript(bl2); })
+  };
+}
+
+/* 4. Programme et expression */
+function lin(st, fautes){
+  var a = 1, b = 0, i, o, k;
+  for (i = 0; i < st.length; i++) {
+    o = st[i][0]; k = st[i][1];
+    if (o === '*') { a *= k; if (fautes !== 'xseul') b *= k; }
+    else if (o === '+') b += k;
+    else b -= k;
+  }
+  return [a, b];
+}
+function ecrLin(c){
+  var a = c[0], b = c[1], s;
+  if (a === 0) return String(b);
+  s = (a === 1 ? '' : (a === -1 ? MOINS : String(a))) + 'x';
+  if (b > 0) s += ' + ' + b; else if (b < 0) s += ' ' + MOINS + ' ' + (-b);
+  return s;
+}
+function phrase(st){
+  var p = [], i;
+  for (i = 0; i < st.length; i++) {
+    p.push(st[i][0] === '*' ? 'multiplier par ' + st[i][1] : (st[i][0] === '+' ? 'ajouter ' + st[i][1] : 'soustraire ' + st[i][1]));
+  }
+  return 'Choisir un nombre, ' + p.join(', puis ') + '.';
+}
+function genExpr(){
+  var st = etapesAuHasard(Math.random() < 0.75 ? 2 : 3);
+  if (st[0][0] !== '*' && st[1][0] !== '*') st[1] = ['*', rand(2, 9)];
+  var t = tplProg(st), q = { cotes:'x désigne le nombre choisi au départ.', figure:figureDe(function(){ return rendreScript(t.bl); }) };
+  var inverse = st.slice().reverse();
+  var tirage = Math.random();
+  /* Sujet 2023 : remplacer deux lignes par une seule */
+  if (st.length === 2 && tirage < 0.3) {
+    var a0 = st[0], b0 = st[1];
+    var ecr = function(o, k){ return o === '*' ? ' * ' + k : (o === '+' ? ' + ' + k : ' - ' + k); };
+    var bonne = 'mettre x à ((x' + ecr(a0[0], a0[1]) + ')' + ecr(b0[0], b0[1]) + ')';
+    var faux1 = 'mettre x à (x' + ecr(a0[0], '(' + a0[1] + ecr(b0[0], b0[1]) + ')') + ')';
+    var faux2 = 'mettre x à ((x' + ecr(b0[0], b0[1]) + ')' + ecr(a0[0], a0[1]) + ')';
+    var faux3 = 'mettre x à (' + a0[1] + ecr(b0[0], b0[1]) + ')';
+    var mf = melangeOptions(bonne, [faux1, faux2, faux3]);
+    qcm(q, 'Les lignes 4 et 5 peuvent être remplacées par une seule ligne. Laquelle ?', mf.options, mf.bon);
+    q.cotes = 'Les parenthèses représentent les blocs verts emboîtés.<br>' + q.cotes;
+    q.detail = 'La ligne 4 est calculée d\'abord, puis la ligne 5 agit sur son résultat : le bloc de la ligne 4 se place à l\'intérieur de celui de la ligne 5. '
+             + 'On obtient ' + esc(bonne) + '.';
+    return q;
+  }
+  if (st.length === 2 && tirage < 0.6) {
+    var echange = [[st[0][0], st[1][1]], [st[1][0], st[0][1]]];
+    var opInv = [[st[0][0] === '*' ? '+' : '*', st[0][1]], st[1]];
+    var m1 = melangeOptions(phrase(st), [phrase(inverse), phrase(echange), phrase(opInv)]);
+    qcm(q, 'Quel algorithme correspond à ce programme ?', m1.options, m1.bon);
+    q.detail = 'On lit les lignes dans l\'ordre, de haut en bas : ' + esc(phrase(st));
+    return q;
+  }
+  var bon = lin(st), cle = function(c){ return c[0] + '|' + c[1]; };
+  var cands = [lin(inverse), lin(st, 'xseul'), lin(st.slice(0, -1)), [bon[0], bon[1] + pick([-2, 2, 3])], [bon[0] + 1, bon[1]]];
+  var vus = {}, leurres = [], i;
+  vus[cle(bon)] = true;
+  for (i = 0; i < cands.length; i++) if (!vus[cle(cands[i])]) { vus[cle(cands[i])] = true; leurres.push(ecrLin(cands[i])); }
+  var m = melangeOptions(ecrLin(bon), leurres);
+  qcm(q, 'Quelle expression donne le résultat affiché ?', m.options, m.bon);
+  var env = executer(t.bl, [2]);
+  q.detail = 'Les opérations s\'enchaînent dans l\'ordre du script, et une multiplication porte sur tout ce qui a été calculé avant. '
+           + 'Vérification avec x = 2 : le programme affiche ' + fr(env.vars.x) + ', et ' + ecrLin(bon).replace('x', ' × 2').replace(/^ × /, '1 × ')
+           + ' = ' + fr(bon[0] * 2 + bon[1]) + '.';
+  return q;
+}
+
+/* 5. Retrouver le nombre saisi */
+function genInv(){
+  var a = rand(2, 9), b = rand(2, 15), x = rand(2, 12);
+  var st = pick([[['*', a], ['+', b]], [['+', b], ['*', a]], [['*', a], ['-', b]]]);
+  var gagne = Math.random() < 0.45;
+  var t = tplProg(st, 'n');
+  var R = executer(t.bl, [x]).vars.n, bl = t.bl;
+  if (gagne) {
+    bl = [FLAG(), ASK('Choisir un nombre'), SET('n', ANS)];
+    for (var i = 0; i < st.length; i++) bl.push(SET('n', OP(st[i][0], V('n'), N(st[i][1]))));
+    bl.push(IF(CMP('=', V('n'), N(R)), [SAY(T('Gagné !'), 2)], [SAY(T('Perdu !'), 2)]));
+    numeroter(bl);
+  }
+  var etapes = [], cur = R, j;
+  for (j = st.length - 1; j >= 0; j--) {
+    var o = st[j][0], k = st[j][1], av = cur;
+    cur = (o === '*') ? cur / k : (o === '+' ? cur - k : cur + k);
+    etapes.push(fr(av) + ' ' + (o === '*' ? '÷' : (o === '+' ? MOINS : '+')) + ' ' + k + ' = ' + fr(cur));
+  }
+  return {
+    cotes:t.contexte,
+    enonce:gagne ? 'Quel nombre faut-il saisir pour que le lutin dise « Gagné ! » ?' : 'Le lutin affiche « Le résultat est ' + R + ' ». Quel nombre a-t-on saisi ?',
+    label:'Nombre saisi =', unite:'', reponse:x, tol:0, reponseTexte:String(x),
+    detail:'On part de ' + R + ' et on remonte le script avec les opérations inverses : ' + etapes.join(' ; ') + '.',
+    figure:figureDe(function(){ return rendreScript(bl); })
+  };
+}
+
+/* 6. Si… alors… sinon */
+function genCond(){
+  var sorte = pick(['valise', 'valise', 'reduc', 'reduc', 'seuil', 'radar']);
+  var t, e, env, q;
+  if (sorte === 'radar') {
+    t = tplRadar();
+    var vit = t.lim + pick([-7, -3, 0, 0, 2, 5, 12]);
+    env = executer(t.bl, [vit]);
+    q = { cotes:t.contexte, figure:figureDe(function(){ return rendreScript(t.bl); }) };
+    var mr = melangeOptions(env.dits[0], ['Flashé !', 'Bonne route !', 'Le lutin ne dit rien.', String(vit)]);
+    qcm(q, 'On saisit ' + vit + '. Que dit le lutin ?', mr.options, mr.bon);
+    q.detail = '<br>' + env.expl.slice(1).join('<br>') + (vit === t.lim ? '<br>Attention : « > » veut dire strictement plus grand ; ' + vit + ' n\'est pas plus grand que ' + t.lim + '.' : '');
+    return q;
+  }
+  if (sorte === 'seuil') {
+    t = tplReduc();
+    var nmin = Math.floor(t.seuil / t.pu) + 1;
+    return {
+      cotes:t.contexte, enonce:"À partir de combien d'articles achetés la réduction est-elle accordée ?",
+      label:'Articles :', unite:'', reponse:nmin, tol:0, reponseTexte:nmin + ' articles',
+      detail:'La réduction s\'applique si total > ' + t.seuil + '. Avec ' + (nmin - 1) + ' articles : ' + fr((nmin - 1) * t.pu)
+            + ' € (pas plus de ' + t.seuil + ' €). Avec ' + nmin + ' articles : ' + fr(nmin * t.pu) + ' € > ' + t.seuil + ' €.',
+      figure:figureDe(function(){ return rendreScript(t.bl); })
+    };
+  }
+  t = (sorte === 'valise') ? tplCondValise() : tplReduc();
+  e = t.entree(); env = executer(t.bl, e);
+  var v = env.vars[t.sortie];
+  return {
+    cotes:t.contexte, enonce:t.question(e), label:t.label, unite:t.unite,
+    reponse:v, tol:0.01, reponseTexte:fr(v, 3) + ' ' + t.unite,
+    detail:'<br>' + env.expl.slice(1).join('<br>'),
+    figure:figureDe(function(){ return rendreScript(t.bl); })
+  };
+}
+
+/* 7. Algorigramme → programme (partie technologie) */
+var ALGOS = [
+  { pre:null, cond:'Présence détectée', contraire:'Porte fermée', oui:['Afficher « Présence maison »'], non:['Verrouiller la porte', "Activer l'alarme"], post:null },
+  { pre:'Mesurer la charge de la batterie', cond:'Charge < 25 %', contraire:'Charge > 25 %', oui:['Faire vibrer la télécommande'], non:[], post:'Afficher la charge' },
+  { pre:'Lire le QR code', cond:'QR code valide', contraire:'QR code absent', oui:['Allumer la LED verte', 'Ouvrir le portillon'], non:['Allumer la LED rouge'], post:null },
+  { pre:"Mesurer l'humidité du sol", cond:'Humidité < 30 %', contraire:'Humidité > 30 %', oui:["Ouvrir l'électrovanne"], non:["Fermer l'électrovanne"], post:null },
+  { pre:'Mesurer la luminosité', cond:'Luminosité < 200 lux', contraire:'Luminosité > 200 lux', oui:['Allumer le lampadaire'], non:['Éteindre le lampadaire'], post:null },
+  { pre:'Lire le badge', cond:'Badge reconnu', contraire:'Badge inconnu', oui:['Ouvrir le portail'], non:["Émettre un bip d'erreur"], post:null },
+  { pre:'Mesurer la température', cond:'Température > 26 °C', contraire:'Température < 26 °C', oui:['Démarrer le ventilateur'], non:['Arrêter le ventilateur'], post:null }
+];
+function genAlgo(){
+  var a = pick(ALGOS), autres = shuffle(sauf(ALGOS, a)), cibles = ['cond'], i;
+  if (a.pre) cibles.push('pre');
+  for (i = 0; i < a.oui.length; i++) cibles.push('oui:' + i);
+  for (i = 0; i < a.non.length; i++) cibles.push('non:' + i);
+  var cible = pick(cibles), bonne, leurres = [];
+  var actions = [].concat(a.pre ? [a.pre] : [], a.oui, a.non, a.post ? [a.post] : []);
+
+  var oui = [], non = [];
+  for (i = 0; i < a.oui.length; i++) oui.push(ACT(a.oui[i]));
+  for (i = 0; i < a.non.length; i++) non.push(ACT(a.non[i]));
+  var test = IF(SENS(a.cond), oui, non.length ? non : null);
+  var bl = [FLAG()];
+  var blocPre = a.pre ? ACT(a.pre) : null;
+  if (blocPre) bl.push(blocPre);
+  bl.push(test);
+  if (a.post) bl.push(ACT(a.post));
+
+  if (cible === 'cond') {
+    bonne = a.cond; test.c = BL(null);
+    leurres = [a.contraire, autres[0].cond, autres[1].cond];
+  } else {
+    var bloc;
+    if (cible === 'pre') { bonne = a.pre; bloc = blocPre; }
+    else {
+      var p = cible.split(':'), idx = +p[1];
+      bonne = a[p[0]][idx]; bloc = (p[0] === 'oui') ? oui[idx] : non[idx];
+    }
+    bloc.vide = true;
+    leurres = shuffle(sauf(actions, bonne)).concat(shuffle(autres[0].oui.concat(autres[0].non, autres[1].oui)));
+  }
+  numeroter(bl);
+  var q = { cotes:'Le programme doit réaliser le fonctionnement décrit par l\'algorigramme.',
+            figure:figureDe(function(){ return enLigne([dessinAlgo(a), rendreScript(bl)], 30); }) };
+  var m = melangeOptions(bonne, leurres);
+  qcm(q, 'Quelle instruction faut-il placer dans la case « ? » du programme ?', m.options, m.bon);
+  q.detail = (cible === 'cond')
+    ? 'Le losange de l\'algorigramme (« ' + esc(a.cond) + ' ? ») devient la condition du bloc « si … alors ».'
+    : 'Dans l\'algorigramme, « ' + esc(bonne) + ' » se trouve '
+      + (cible === 'pre' ? 'avant le test : il se place avant le bloc « si ».'
+         : (cible.indexOf('oui') === 0 ? 'sur la branche Oui : il va dans « alors ».' : 'sur la branche Non : il va dans « sinon ».'));
+  return q;
+}
+
+/* 8. Tracés au stylo */
+function genStylo(){
+  var sorte = pick(['angle', 'angle', 'rep', 'long', 'escalier', 'assoc', 'motif', 'motif']);
+  var n = pick(POLY_N), L = pick([40, 50, 60, 80, 100]), a = 360 / n;
+  var dessin = function(nn, aa, legende){
+    var env = executer(scriptPoly(nn, aa, L), []);
+    return dessinTortue(env.tor.segs, null, 190, legende);
+  };
+  if (sorte === 'angle' || sorte === 'rep') {
+    var bl = scriptPoly(n, a, L, sorte);
+    var inter = 180 - a;
+    return {
+      cotes:'On veut obtenir un ' + POLY[n] + ' de côté ' + L + ' pas.',
+      enonce:sorte === 'angle' ? 'Quelle valeur faut-il écrire dans la case « ? » ?' : 'Combien de fois faut-il répéter les blocs ?',
+      label:'? =', unite:sorte === 'angle' ? '°' : '', reponse:sorte === 'angle' ? a : n, tol:0,
+      reponseTexte:sorte === 'angle' ? fr(a) + '°' : String(n),
+      detail:sorte === 'angle'
+        ? 'Le lutin pivote ' + n + ' fois et doit revenir dans sa direction de départ, soit un tour complet : 360 ÷ ' + n + ' = ' + fr(a) + '°.'
+          + (inter !== a ? ' (' + fr(inter) + '° est l\'angle intérieur de la figure, pas l\'angle dont tourne le lutin.)' : '')
+        : 'Un ' + POLY[n] + ' a ' + n + ' côtés : on répète ' + n + ' fois « avancer, tourner ». Vérification : ' + n + ' × ' + fr(a) + ' = 360°.',
+      figure:figureDe(function(){ return enLigne([rendreScript(bl), dessin(n, a, POLY[n])], 30); })
+    };
+  }
+  if (sorte === 'long') {
+    var bl2 = scriptPoly(n, a, L);
+    return {
+      cotes:'Le stylo est posé pendant tout le tracé.', enonce:'Quelle longueur totale (en pas) le lutin trace-t-il ?',
+      label:'Longueur =', unite:'pas', reponse:n * L, tol:0, reponseTexte:(n * L) + ' pas',
+      detail:'Le lutin avance ' + n + ' fois de ' + L + ' pas : ' + n + ' × ' + L + ' = ' + (n * L) + ' pas. Tourner ne trace rien.',
+      figure:figureDe(function(){ return rendreScript(bl2); })
+    };
+  }
+  if (sorte === 'escalier') {
+    var k = rand(3, 6), h = pick([10, 15, 20, 25]), l = pick([20, 30, 40]);
+    var bl3 = scriptEscalier(k, h, l), env3 = executer(bl3, []);
+    return {
+      cotes:'Ce script trace un escalier.', enonce:'Quelle longueur totale (en pas) le lutin trace-t-il ?',
+      label:'Longueur =', unite:'pas', reponse:k * (h + l), tol:0, reponseTexte:(k * (h + l)) + ' pas',
+      detail:'À chaque répétition, le lutin trace ' + h + ' + ' + l + ' = ' + (h + l) + ' pas. Avec ' + k + ' répétitions : '
+            + k + ' × ' + (h + l) + ' = ' + (k * (h + l)) + ' pas.',
+      figure:figureDe(function(){ return enLigne([rendreScript(bl3), dessinTortue(env3.tor.segs, null, 170, 'Figure obtenue')], 30); })
+    };
+  }
+  if (sorte === 'motif') {
+    /* Sujet 2024 (Polynésie) : deux triangles, collés, chevauchés ou écartés */
+    var Lm = 100, tri = function(){ return REP(N(3), [MOVE(N(Lm)), TURN('d', N(120))]); };
+    var variantes = [
+      [FLAG(), PD(), tri(), MOVE(N(Lm)), tri()],
+      [FLAG(), PD(), tri(), MOVE(N(Lm / 2)), tri()],
+      [FLAG(), PD(), tri(), PU(), MOVE(N(Lm + 40)), PD(), tri()]
+    ];
+    for (var v = 0; v < 3; v++) numeroter(variantes[v]);
+    var cibleM = rand(0, 2), ordreM = shuffle([0, 1, 2]), rendusM = [], bonM = '';
+    for (var w = 0; w < 3; w++) {
+      rendusM.push(rendreScript(variantes[ordreM[w]], { titre:'Programme ' + QCM[w], num:false }));
+      if (ordreM[w] === cibleM) bonM = QCM[w];
+    }
+    var envM = executer(variantes[cibleM], []);
+    var raisons = ['entre les deux triangles, le lutin avance de ' + Lm + ' pas, la longueur d\'un côté : les triangles se touchent.',
+                   'le lutin n\'avance que de ' + (Lm / 2) + ' pas, moins qu\'un côté : les triangles se chevauchent.',
+                   'le stylo est relevé et le lutin avance de ' + (Lm + 40) + ' pas, plus qu\'un côté : les triangles sont séparés.'];
+    return {
+      type:'choix', cotes:'Chaque triangle est équilatéral, de côté ' + Lm + ' pas.',
+      enonce:'Quel programme trace ce motif ?',
+      choix:[{ val:'A', label:'Programme A' }, { val:'B', label:'Programme B' }, { val:'C', label:'Programme C' }],
+      reponse:bonM, reponseTexte:'Programme ' + bonM,
+      detail:'Tout se joue entre les deux boucles : ' + raisons[cibleM],
+      figure:figureDe(function(){ return enLigne([dessinTortue(envM.tor.segs, null, 190, 'Motif à obtenir'), enLigne(rendusM, 14)], 26); })
+    };
+  }
+  /* assoc : quel programme trace la figure ? */
+  var n2 = pick(sauf(POLY_N, n)), aFaux = (180 - a !== a) ? 180 - a : 360 / n2;
+  var progs = shuffle([
+    { bon:true,  bl:scriptPoly(n, a, L) },
+    { bon:false, bl:scriptPoly(n, aFaux, L) },
+    { bon:false, bl:scriptPoly(n2, 360 / n2, L) }
+  ]);
+  var rendus = [], bonL = '', i;
+  for (i = 0; i < 3; i++) {
+    rendus.push(rendreScript(progs[i].bl, { titre:'Programme ' + QCM[i], num:false }));
+    if (progs[i].bon) bonL = QCM[i];
+  }
+  return {
+    type:'choix', cotes:'Les trois programmes partent du même point, vers la droite.',
+    enonce:'Quel programme trace la figure ?',
+    choix:[{ val:'A', label:'Programme A' }, { val:'B', label:'Programme B' }, { val:'C', label:'Programme C' }],
+    reponse:bonL, reponseTexte:'Programme ' + bonL,
+    detail:'Il faut ' + n + ' côtés, donc répéter ' + n + ' fois, et tourner de 360 ÷ ' + n + ' = ' + fr(a) + '° à chaque sommet.',
+    figure:figureDe(function(){ return enLigne([dessin(n, a, 'Figure à obtenir'), enColonne(rendus, 12)], 26); })
+  };
+}
+
+/* 9. Déplacement sur un quadrillage */
+function genGrille(){
+  var nc = 8, nr = 8, dep, bl, env, essais = 0, ok = false, d1, d2;
+  while (!ok && essais < 300) {
+    essais++;
+    dep = { c:rand(1, nc), r:rand(1, nr), d:rand(0, 3) };
+    d1 = pick(['d', 'g']); d2 = pick(['d', 'g']);
+    var motif = rand(0, 3);
+    if (motif === 0) bl = [FLAG(), GMOVE(rand(2, 5)), GTURN(d1), GMOVE(rand(1, 4))];
+    else if (motif === 1) bl = [FLAG(), GMOVE(rand(1, 4)), REP(N(2), [GTURN(d1), GMOVE(rand(1, 3))])];
+    else if (motif === 2) bl = [FLAG(), REP(N(rand(2, 3)), [GMOVE(rand(1, 3)), GTURN(d1)])];
+    else bl = [FLAG(), GTURN(d1), GMOVE(rand(1, 4)), GTURN(d2), GMOVE(rand(2, 4))];
+    numeroter(bl);
+    env = executer(bl, [], { grille:dep });
+    ok = true;
+    for (var i = 0; i < env.gr.chemin.length && ok; i++) {
+      var p = env.gr.chemin[i];
+      if (p[0] < 1 || p[0] > nc || p[1] < 1 || p[1] > nr) ok = false;
+    }
+    if (ok && env.gr.c === dep.c && env.gr.r === dep.r) ok = false;
+  }
+  var rep = nomCase(env.gr.c, env.gr.r);
+  return {
+    type:'texte',
+    cotes:'Le lutin part de la case ' + nomCase(dep.c, dep.r) + ', orienté vers ' + DIRG[dep.d] + ' (flèche).',
+    enonce:'Sur quelle case le lutin s\'arrête-t-il ? (exemple d\'écriture : C4)',
+    label:'Case :', unite:'', reponse:rep, reponseTexte:'case ' + rep,
+    accepteFn:function(s){ return String(s).toUpperCase().replace(/CASE/g, '').replace(/[^A-Z0-9]/g, '') === rep; },
+    detail:'<br>' + env.expl.slice(1).join('<br>'),
+    figure:figureDe(function(){ return enLigne([dessinGrille(nc, nr, dep), rendreScript(bl)], 30); })
+  };
+}
+
+/* 10. Remettre les briques dans l'ordre */
+var ORDRES = [
+  { a:'AB', b:'AC', qa:'Longueur AB ?', qb:'Longueur AC ?', c:'BC',
+    f:function(){ return RAC(OP('+', OP('*', V('AB'), V('AB')), OP('*', V('AC'), V('AC')))); },
+    ctx:'Le triangle ABC est rectangle en A. Le programme doit calculer la longueur BC à partir de AB et AC.' },
+  { a:'longueur', b:'largeur', qa:'Longueur du rectangle ?', qb:'Largeur du rectangle ?', c:'aire',
+    f:function(){ return OP('*', V('longueur'), V('largeur')); }, ctx:"Le programme doit calculer l'aire d'un rectangle." },
+  { a:'distance', b:'durée', qa:'Distance parcourue (en km) ?', qb:'Durée du trajet (en h) ?', c:'vitesse',
+    f:function(){ return OP('/', V('distance'), V('durée')); }, ctx:'Le programme doit calculer une vitesse moyenne.' },
+  { a:'quantité', b:'prix', qa:"Nombre d'articles ?", qb:"Prix d'un article ?", c:'total',
+    f:function(){ return OP('*', V('quantité'), V('prix')); }, ctx:"Le programme doit calculer le prix total d'un achat." },
+  { a:'note1', b:'note2', qa:'Première note ?', qb:'Deuxième note ?', c:'moyenne',
+    f:function(){ return OP('/', OP('+', V('note1'), V('note2')), N(2)); }, ctx:'Le programme doit calculer la moyenne de deux notes.' }
+];
+function genOrdre(){
+  var o = pick(ORDRES);
+  var briques = [FLAG(), ASK(o.qa), SET(o.a, ANS), ASK(o.qb), SET(o.b, ANS), SET(o.c, o.f()), SAY(J(T(o.c + ' = '), V(o.c)), 3)];
+  var perm = shuffle([0, 1, 2, 3, 4, 5, 6]);          /* perm[affichage] = rôle */
+  var etiquette = {};                                   /* rôle -> numéro affiché */
+  for (var i = 0; i < 7; i++) etiquette[perm[i]] = i + 1;
+  var bonOrdre = [];
+  for (i = 0; i < 7; i++) bonOrdre.push(etiquette[i]);
+  function valide(s){
+    var ch = String(s).match(/[1-7]/g);
+    if (!ch || ch.length !== 7) return false;
+    var pos = {}, k, role;
+    for (k = 0; k < 7; k++) {
+      role = perm[+ch[k] - 1];
+      if (pos[role] !== undefined) return false;
+      pos[role] = k;
+    }
+    return pos[0] === 0 && pos[2] === pos[1] + 1 && pos[4] === pos[3] + 1
+        && pos[5] > pos[2] && pos[5] > pos[4] && pos[6] > pos[5];
+  }
+  function dessinBriques(){
+    var items = [];
+    for (var j = 0; j < 7; j++) {
+      var r = rendreScript([briques[perm[j]]], { num:false });
+      items.push({ svg:'<circle cx="14" cy="' + r1(r.h / 2 + (perm[j] === 0 ? 8 : 0)) + '" r="12" fill="#1a1917"/>'
+                     + '<text x="14" y="' + r1(r.h / 2 + 5 + (perm[j] === 0 ? 8 : 0)) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" font-family="Arial,Helvetica,sans-serif">' + (j + 1) + '</text>'
+                     + '<g transform="translate(34,0)">' + r.svg + '</g>', w:r.w + 34, h:r.h });
+    }
+    return enColonne(items, 6);
+  }
+  return {
+    type:'texte', cotes:o.ctx + ' Les briques sont données dans le désordre.',
+    enonce:'Écrire les numéros des briques dans l\'ordre du programme (exemple : 3 1 5 …).',
+    label:'Ordre :', unite:'', reponse:bonOrdre.join(' '), reponseTexte:bonOrdre.join(' – '),
+    accepteFn:valide,
+    detail:'Un ordre qui marche : ' + bonOrdre.join(' – ') + '. Le programme démarre par « quand … est cliqué » ; '
+          + 'chaque « mettre … à réponse » suit juste la question qu\'il récupère ; le calcul vient quand les deux valeurs sont connues ; on affiche en dernier.',
+    figure:figureDe(function(){ return dessinBriques(); })
+  };
+}
+
+/* ═══ FAMILLES : LIBELLÉS, RAPPELS, INDICES ═════════════════════════════ */
+/* ⚠ PREMIER JET À RELIRE : rappels (affichés en mode défi, masqués en
+   Défi ⁺), indices du second essai, et codes de compétences. */
+var FAMILLES = [
+  { value:'calc', consigne:'Suis le script ligne par ligne.', label:'Exécuter', couleur:'amber', gen:genCalc, comp:'C3', nom:'Exécuter un programme',
+    rappel:'On lit le script de haut en bas. « mettre … à … » remplace la valeur de la variable. Dans Scratch, * veut dire × et le point remplace la virgule (12.3 = 12,3).',
+    hint:'Note la valeur de chaque variable après chaque ligne, comme dans un tableau, sans sauter de ligne.' },
+  { value:'lire', consigne:'Repère la ligne demandée dans la marge.', label:'Lire un script', couleur:'blue', gen:genLire, comp:'C1', nom:'Lire un script',
+    rappel:'Chaque ligne « mettre … à … » calcule une seule grandeur. On compte les lignes à partir du bloc « quand … est cliqué » (ligne 1).',
+    hint:'Repère la variable qui change sur cette ligne, puis cherche ce qu\'elle représente dans l\'énoncé.' },
+  { value:'compl', consigne:'Même rôle, nouvelle valeur.', label:'Compléter', couleur:'teal', gen:genCompl, comp:'C3', nom:'Compléter un script',
+    rappel:'Chaque nombre du script a un rôle (seuil, prix unitaire…). On repère le rôle du nombre remplacé, puis on écrit la nouvelle valeur au même endroit.',
+    hint:'Le nouveau tarif garde la même structure : quel nombre jouait ce rôle dans l\'ancien programme ?' },
+  { value:'expr', consigne:'Teste avec un nombre simple.', label:'Expression', couleur:'purple', gen:genExpr, comp:'C2', nom:'Programme et expression',
+    rappel:'Les lignes s\'appliquent dans l\'ordre : multiplier puis ajouter ne donne pas la même chose qu\'ajouter puis multiplier. Pour vérifier, teste avec un nombre simple.',
+    hint:'Choisis un nombre, fais tourner le programme à la main, puis remplace x par ce nombre dans chaque proposition.' },
+  { value:'inv', consigne:'Remonte le script depuis la fin.', label:'Nombre saisi', couleur:'pink', gen:genInv, comp:'C3', nom:'Retrouver le nombre saisi',
+    rappel:'On remonte le programme depuis la fin, avec les opérations inverses : + devient −, × devient ÷.',
+    hint:'Commence par la dernière opération du script, pas par la première.' },
+  { value:'cond', consigne:'Fais d\'abord le test : vrai ou faux ?', label:'Si… alors', couleur:'coral', gen:genCond, comp:'C3', nom:'Conditions si… alors… sinon',
+    rappel:'Le test du bloc « si » est vrai ou faux. Vrai : on fait « alors ». Faux : on fait « sinon » (ou rien). « > » veut dire strictement plus grand.',
+    hint:'Fais d\'abord le test avec la valeur saisie : vrai ou faux ? Calcule ensuite, dans le seul bloc concerné.' },
+  { value:'algo', consigne:'Oui : « alors » ; Non : « sinon ».', label:'Algorigramme', couleur:'amber2', gen:genAlgo, comp:'C2', nom:'Algorigramme et programme',
+    rappel:'Le losange devient « si … alors … sinon ». La branche Oui va dans « alors », la branche Non dans « sinon ». Les actions gardent leur ordre.',
+    hint:'Suis les flèches jusqu\'à la case vide : est-elle avant le test, sur la branche Oui ou sur la branche Non ?' },
+  { value:'stylo', consigne:'Un tour complet fait 360°.', label:'Tracés', couleur:'green', gen:genStylo, comp:'C3', nom:'Tracer avec le stylo',
+    rappel:'Polygone régulier à n côtés : répéter n fois « avancer, tourner de 360 ÷ n ». L\'angle du bloc « tourner » n\'est pas l\'angle intérieur de la figure.',
+    hint:'Mets-toi à la place du lutin : combien de fois tournes-tu, et de combien en tout pour revenir face au départ ?' },
+  { value:'grille', consigne:'Tourner ne change pas de case.', label:'Quadrillage', couleur:'blue', gen:genGrille, comp:'C3', nom:'Se déplacer sur un quadrillage',
+    rappel:'Tourner ne fait pas changer de case : seule l\'orientation change. Une case se nomme par sa colonne (lettre) puis sa ligne (nombre).',
+    hint:'Pose ton doigt sur la case de départ, orienté comme la flèche, et refais chaque bloc l\'un après l\'autre.' },
+  { value:'ordre', consigne:'Une variable se remplit avant de servir.', label:'Ordonner', couleur:'teal', gen:genOrdre, comp:'C2', nom:'Remettre les briques dans l\'ordre',
+    rappel:'Le programme commence par « quand … est cliqué ». Une variable doit recevoir sa valeur avant d\'être utilisée, et « mettre … à réponse » suit juste sa question.',
+    hint:'Quelle brique a besoin des deux valeurs ? Elle ne peut venir qu\'après les deux « mettre … à réponse ».' }
+];
+function famille(cle){ for (var i = 0; i < FAMILLES.length; i++) if (FAMILLES[i].value === cle) return FAMILLES[i]; return null; }
+
+/* ═══ MODES ═════════════════════════════════════════════════════════════ */
+var currentMode = 'explo';
+function setMode(m, btn){
+  currentMode = m;
+  var tabs = document.querySelectorAll('.mode-tab'), i;
+  for (i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+  btn.classList.add('active');
+  var isDefi = (m !== 'explo');
+  document.getElementById('mode-explo').style.display = isDefi ? 'none' : 'block';
+  LP.defi.montrerBloc('#mode-defi', isDefi);
+  document.getElementById('defi-mode-title').textContent = (m === 'defiplus') ? 'Défi ⁺ — sans aide' : 'Mode défi — avec aide';
+  if (isDefi) { exStop(); defi.ui.suivante(); }
+}
+
+/* ═══ EXPLORATEUR ═══════════════════════════════════════════════════════ */
+var ERR = {
+  calc:'oublier qu\'une ligne « mettre … à … » remplace l\'ancienne valeur de la variable. Seule la dernière valeur compte.',
+  cond:'exécuter à la fois « alors » et « sinon ». Un seul des deux est exécuté, selon le résultat du test.',
+  tortue:'confondre l\'angle dont pivote le lutin avec l\'angle intérieur de la figure. Pour un hexagone régulier, le lutin tourne de 60°, pas de 120°. Essaie 120° pour voir.',
+  grille:'changer de case en tournant. Un bloc « tourner » fait pivoter le lutin sur place.'
+};
+var EXEMPLES = [
+  { nom:'Valise en cabine (DNB pro 2025)', type:'calc',
+    params:[['s', 'Masse autorisée (kg)', 15], ['p', 'Prix du kg en trop (€)', 12.3]], entrees:[['Masse saisie (kg)', 17.5]],
+    mk:function(p){ return tplValise({ s:p.s, p:p.p }); } },
+  { nom:'Commande de panneaux solaires (DNB pro 2025)', type:'calc',
+    params:[['pA', 'Prix panneau A (€)', 110], ['pB', 'Prix panneau B (€)', 140]], entrees:[['Panneaux A', 5], ['Panneaux B', 5]],
+    mk:function(p){ return tplPanneaux({ pA:p.pA, pB:p.pB }); } },
+  { nom:'Commande chez le confiseur (sujet zéro 2026)', type:'calc',
+    params:[['pb', 'Prix d\'une boîte (€)', 8], ['pf', 'Prix des 100 g (€)', 6]], entrees:[['Boîtes', 3], ['Pâtes de fruits (g)', 200]],
+    mk:function(p){ return tplConfiseur({ pb:p.pb, pf:p.pf }); } },
+  { nom:'Course de taxi', type:'calc',
+    params:[['pc', 'Prise en charge (€)', 4], ['pk', 'Prix du km (€)', 1.5]], entrees:[['Distance (km)', 12]],
+    mk:function(p){ return tplTaxi({ pc:p.pc, pk:p.pk }); } },
+  { nom:'Programme de calcul (DNB pro 2023)', type:'calc',
+    params:[['a', 'Multiplier par', 3], ['b', 'Puis ajouter', 6]], entrees:[['Nombre choisi', 5]],
+    mk:function(p){ return tplProg([['*', p.a], ['+', p.b]]); } },
+  { nom:'Supplément avec un test « si … alors … sinon »', type:'cond',
+    params:[['s', 'Masse autorisée (kg)', 15], ['p', 'Prix du kg en trop (€)', 12.3]], entrees:[['Masse saisie (kg)', 13]],
+    mk:function(p){ return tplCondValise({ s:p.s, p:p.p }); } },
+  { nom:'Réduction à partir d\'un montant', type:'cond',
+    params:[['pu', 'Prix d\'un article (€)', 12], ['seuil', 'Réduction si total > (€)', 100], ['r', 'Réduction (€)', 10]], entrees:[['Nombre d\'articles', 9]],
+    mk:function(p){ return tplReduc({ pu:p.pu, seuil:p.seuil, fixe:true, r:p.r }); } },
+  { nom:'Polygone régulier au stylo (DNB pro 2024)', type:'tortue',
+    params:[['n', 'Répéter … fois', 6], ['a', 'Tourner de … degrés', 60], ['L', 'Avancer de … pas', 60]], entrees:[],
+    mk:function(p){ return { bl:scriptPoly(Math.max(1, Math.min(36, Math.round(p.n))), p.a, p.L), contexte:'Le stylo trace le chemin du lutin. Change l\'angle : seul 360 ÷ n referme la figure régulière.' }; } },
+  { nom:'Escalier au stylo', type:'tortue',
+    params:[['k', 'Nombre de marches', 4], ['h', 'Hauteur de marche (pas)', 20], ['l', 'Largeur de marche (pas)', 30]], entrees:[],
+    mk:function(p){ return { bl:scriptEscalier(Math.max(1, Math.min(20, Math.round(p.k))), p.h, p.l), contexte:'Le lutin part vers le haut (s\'orienter à 0).' }; } },
+  { nom:'Déplacement sur un quadrillage (DNB pro 2026)', type:'grille', params:[], entrees:[],
+    mk:function(){
+      return { bl:numeroter([FLAG(), GMOVE(3), GTURN('d'), GMOVE(2), REP(N(2), [GTURN('g'), GMOVE(1)])]),
+               grille:{ c:2, r:2, d:0 }, contexte:'Le lutin part de la case B2, orienté vers le haut.' };
+    } }
+];
+
+var ex = { def:null, t:null, env:null, i:-1, jeton:0 };
+
+function exConstruireChoix(){
+  var sel = document.getElementById('ex-choix'), h = '', i;
+  for (i = 0; i < EXEMPLES.length; i++) h += '<option value="' + i + '">' + esc(EXEMPLES[i].nom) + '</option>';
+  sel.innerHTML = h;
+  sel.addEventListener('change', function(){ exCharger(+this.value); });
+}
+function exCharger(k){
+  exStop();
+  ex.def = EXEMPLES[k];
+  var h = '', i, d = ex.def;
+  for (i = 0; i < d.params.length; i++) h += champEx('p-' + d.params[i][0], d.params[i][1], d.params[i][2]);
+  for (i = 0; i < d.entrees.length; i++) h += champEx('e-' + i, d.entrees[i][0], d.entrees[i][1]);
+  var zone = document.getElementById('ex-params');
+  zone.innerHTML = h || '<div class="context-label">Rien à régler : ce programme ne demande rien.</div>';
+  var inp = zone.querySelectorAll('input');
+  for (i = 0; i < inp.length; i++) inp[i].addEventListener('input', exRecommencer);
+  document.getElementById('ex-erreur').textContent = ERR[d.type];
+  document.getElementById('ex-scene-wrap').style.display = (d.type === 'tortue' || d.type === 'grille') ? '' : 'none';
+  exRecommencer();
+}
+function champEx(id, lab, v){
+  return '<div class="field"><label for="' + id + '">' + esc(lab) + '</label>'
+       + '<input type="text" inputmode="decimal" autocomplete="off" id="' + id + '" value="' + esc(String(v).replace('.', ',')) + '"></div>';
+}
+function lireEx(id, defaut){
+  var el = document.getElementById(id);
+  var v = el ? LP.defi.lireNombre(el.value) : null;
+  return (v === null) ? defaut : v;
+}
+function exRecommencer(){
+  exStop();
+  var d = ex.def, p = {}, e = [], i;
+  for (i = 0; i < d.params.length; i++) p[d.params[i][0]] = lireEx('p-' + d.params[i][0], d.params[i][2]);
+  for (i = 0; i < d.entrees.length; i++) e.push(lireEx('e-' + i, d.entrees[i][1]));
+  ex.t = d.mk(p);
+  try { ex.env = executer(ex.t.bl, e, { grille:ex.t.grille }); }
+  catch (err) { ex.env = { trace:[], expl:['Script trop long : réduis le nombre de répétitions.'], tor:{ segs:[] }, gr:null }; }
+  ex.i = -1;
+  document.getElementById('ex-contexte').textContent = ex.t.contexte || '';
+  exAfficher();
+}
+function exAfficher(){
+  var tr = (ex.i >= 0) ? ex.env.trace[ex.i] : null;
+  var r = rendreScript(ex.t.bl, { hl:tr ? tr.ln : 0 });
+  var svg = document.getElementById('ex-script');
+  svg.setAttribute('viewBox', '0 0 ' + r1(r.w) + ' ' + r1(r.h));
+  svg.innerHTML = r.svg;
+
+  document.getElementById('ex-bulle').textContent = tr ? tr.dit : '';
+
+  var tab = document.getElementById('ex-vars'), h = '<tr><th>Variable</th><th>Valeur</th></tr>', i;
+  if (tr && tr.ordre.length) {
+    for (i = 0; i < tr.ordre.length; i++) h += '<tr><td>' + esc(tr.ordre[i]) + '</td><td class="v">' + esc(chaine(tr.vars[tr.ordre[i]])) + '</td></tr>';
+  } else h += '<tr class="vide"><td colspan="2">aucune variable pour l\'instant</td></tr>';
+  tab.innerHTML = h;
+
+  var ol = document.getElementById('ex-expl'), n = tr ? tr.nexpl : 0, li = '';
+  for (i = 0; i < n; i++) li += '<li' + (i === n - 1 ? ' class="now"' : '') + '>' + ex.env.expl[i] + '</li>';
+  ol.innerHTML = li;
+  ol.scrollTop = ol.scrollHeight;
+
+  var sc = document.getElementById('ex-scene');
+  if (ex.def.type === 'tortue') {
+    var segs = ex.env.tor.segs.slice(0, tr ? tr.nseg : 0);
+    var rt = dessinTortue(segs, tr ? tr.tor : { x:0, y:0, dir:90 }, 240);
+    sc.setAttribute('viewBox', '0 0 ' + r1(rt.w) + ' ' + r1(rt.h));
+    sc.innerHTML = rt.svg;
+  } else if (ex.def.type === 'grille') {
+    var g = ex.t.grille, pos = tr && tr.gr ? tr.gr : { c:g.c, r:g.r, d:g.d, n:1 };
+    var rg = dessinGrille(8, 8, g, { chemin:ex.env.gr ? ex.env.gr.chemin.slice(0, pos.n) : [], pos:pos });
+    sc.setAttribute('viewBox', '0 0 ' + rg.w + ' ' + rg.h);
+    sc.innerHTML = rg.svg;
+  }
+  var fini = (ex.i >= ex.env.trace.length - 1);
+  document.getElementById('ex-pas').disabled = fini;
+  document.getElementById('ex-tout').disabled = fini;
+}
+function exPas(){
+  if (ex.i < ex.env.trace.length - 1) { ex.i++; exAfficher(); return true; }
+  return false;
+}
+function exTout(){
+  var j = ++ex.jeton;
+  if (document.documentElement.getAttribute('data-motion') === 'off') {
+    while (exPas()) {}
+    return;
+  }
+  (function suite(){
+    if (j !== ex.jeton) return;
+    if (exPas()) setTimeout(suite, 550);
+  })();
+}
+function exStop(){ ex.jeton++; }
+
+/* ═══ MODE DÉFI ═════════════════════════════════════════════════════════ */
+var defi = LP.defi.creer({
+  outil:'scratch_dnb',
+  serie:0,
+  essaisMax:2,
+  melange:{ label:'Mélange', couleur:'purple' },
+  modePlus:function(){ return currentMode === 'defiplus'; },
+  familles:FAMILLES
+});
+
+/* ═══ FICHE IMPRIMABLE ══════════════════════════════════════════════════ */
+/* Un script ne se lit pas dans la vignette de 125 px prévue par lp-fiche.js
+   pour une figure géométrique. On agrandit la vignette pour CET outil en
+   glissant une feuille de style dans le sous-titre (lp-fiche.js ne
+   l'échappe pas), et on passe à 6 questions par fiche.
+   ⚠ À remplacer par une option propre de lp-fiche.js (ex. figureLarge)
+   si d'autres outils en ont besoin. */
+var AIDE_COURTE = 'On lit le script de haut en bas, ligne 1 = « quand … est cliqué ». Dans Scratch, * veut dire × et 12.3 se lit 12,3. '
+  + '« mettre … à … » remplace la valeur. « > » : strictement plus grand. Polygone régulier à n côtés : tourner de 360 ÷ n.';
+var FICHE_CSS = '<style>.card-body{flex-direction:column;align-items:stretch}'
+  + '.card-svg{width:100%;display:flex;justify-content:center}.card-svg>svg{width:84mm;height:52mm;overflow:visible}'
+  + '.corr-svg{display:none}.cotes .qcm{display:block;margin-top:2px}</style>';
+
+LP.ficheModal.init({
+  nombre:6,
+  familles:FAMILLES.map(function(f){ return { value:f.value, label:f.nom }; }),
+  onConfirm:function(plan, sel){
+    var isPlus = (currentMode === 'defiplus');
+    LP.fiche({
+      icon:'🧩',
+      title:'Scratch au DNB pro',
+      subtitle:'3e prépa-métiers · DNB série professionnelle' + FICHE_CSS,
+      modeLabel:isPlus ? 'Défi ⁺' : 'Mode défi',
+      isPlus:isPlus,
+      tolerance:'',
+      accent:'#854F0B',
+      answerLabel:'Réponse :',
+      unit:'',
+      aide:(sel.length <= 3)
+        ? sel.map(function(f){ return '<b>' + esc(famille(f).nom) + '</b> : ' + esc(famille(f).rappel); }).join('<br>')
+        : AIDE_COURTE,
+      questions:defi.questionsFiche(plan)
+    });
+  }
+});
+
+/* ═══ INITIALISATION ════════════════════════════════════════════════════ */
+exConstruireChoix();
+exCharger(0);
+defi.demarrer();
+</script>
+<footer class="lp-footer">
+  <a href="/">← Tous les outils</a> &nbsp;·&nbsp;
+  <a href="https://classwiz-emulator.casio.com/WebApp/cw/index.html?model=EY006" target="_blank" rel="noopener">🖩 Calculatrice Casio collège</a> &nbsp;·&nbsp;
+  <a href="https://scratch.mit.edu/projects/editor/" target="_blank" rel="noopener">Ouvrir Scratch</a> &nbsp;·&nbsp;
+  Licence MIT · © 2026 Moïse Muller &nbsp;·&nbsp;
+  <span title="T : thème · P : projection · D : lecture facilitée">Raccourcis : T · P · D</span>
+</footer>
+</body>
+</html>
