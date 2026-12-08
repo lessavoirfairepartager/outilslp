@@ -260,6 +260,8 @@ function PU(){ return { op:'pu' }; }
 function GMOVE(n){ return { op:'gmove', n:N(n) }; }
 function GTURN(d){ return { op:'gturn', d:d }; }
 function ACT(t){ return { op:'act', t:t }; }
+function CALL(n){ return { op:'call', t:n }; }
+function DEF(n){ return { op:'def', t:n }; }
 
 /* Numérotation des lignes : le bloc « quand … est cliqué » est la ligne 1,
    comme dans les sujets. L'en-tête d'un « répéter » ou d'un « si » compte
@@ -281,10 +283,31 @@ var COL = {
   op:['#59C059', '#389438'], vari:['#FF8C1A', '#DB6E00'], look:['#9966FF', '#774DCB'],
   pen:['#0FBD8C', '#0B8E69'], mot:['#4C97FF', '#3373CC'], my:['#FF6680', '#E64D67']
 };
-var CAT = { flag:'evt', ask:'sens', set:'vari', say:'look', rep:'ctl', 'if':'ctl', move:'mot',
+var CAT = { call:'my', def:'my', flag:'evt', ask:'sens', set:'vari', say:'look', rep:'ctl', 'if':'ctl', move:'mot',
             turn:'mot', point:'mot', pd:'pen', pu:'pen', gmove:'mot', gturn:'mot', act:'my' };
 
-function tw(s){ return String(s).length * FS * CW; }
+/* Largeur d'un texte : mesurée par le navigateur avec la police réellement
+   disponible (Arial, ou son remplaçant sous Linux, nettement plus large).
+   Estimation par lettre seulement si le canvas manque (jsdom). */
+var _mesureur = null, _cacheTw = {};
+function tw(s){
+  s = String(s);
+  if (_cacheTw.hasOwnProperty(s)) return _cacheTw[s];
+  var w = s.length * FS * 0.62;
+  try {
+    if (_mesureur === null) {
+      var cv = document.createElement('canvas');
+      _mesureur = (cv && cv.getContext) ? cv.getContext('2d') : false;
+      if (_mesureur) _mesureur.font = '700 ' + FS + 'px Arial, Helvetica, sans-serif';
+    }
+    if (_mesureur) {
+      var m = _mesureur.measureText(s).width;
+      if (m > 0) w = m * 1.05 + 1;
+    }
+  } catch (e) {}
+  _cacheTw[s] = w;
+  return w;
+}
 function texte(x, cy, s, coul, anc){
   return '<text x="' + r1(x) + '" y="' + r1(cy + FS * 0.36) + '" font-size="' + FS + '"'
        + ' font-family="Arial,Helvetica,sans-serif" font-weight="700" fill="' + coul + '"'
@@ -397,6 +420,8 @@ function segsB(b){
     case 'gmove': return ['avancer de', b.n, (b.n.k === 'num' && b.n.v === 1) ? 'case' : 'cases'];
     case 'gturn': return ['tourner de 90° vers la ' + (b.d === 'd' ? 'droite' : 'gauche')];
     case 'act':   return b.vide ? [BL(null)] : [b.t];
+    case 'call':  return [b.t];
+    case 'def':   return ['définir', b.t];
   }
   return ['?'];
 }
@@ -446,7 +471,7 @@ function empile(bl, x, y, ctx){
     var b = bl[i], segs = segsB(b), hb = hautB(b), wb = largB(b), c = COL[CAT[b.op]];
     var att = ' fill="' + c[0] + '"' + ((ctx.hl && ctx.hl === b.ln)
             ? ' stroke="#E8A400" stroke-width="4"' : ' stroke="' + c[1] + '" stroke-width="1"');
-    if (b.op === 'flag') {
+    if (b.op === 'flag' || b.op === 'def') {
       o += '<path d="' + pHat(x, y, wb, 16 + hb) + '"' + att + '/>'
          + rangee(segs, x + 10, y + 16 + hb / 2) + numero(ctx, b.ln, y + 16 + hb / 2);
       y += 16 + hb; wmax = Math.max(wmax, wb);
@@ -487,22 +512,22 @@ function rendreScript(bl, opt){
 }
 
 /* Composition de plusieurs éléments {svg, w, h} */
-function enLigne(items, gap){
+function enLigne(items, gap, haut){
   var H = 0, x = 0, o = '', i;
   gap = (gap === undefined) ? 24 : gap;
   for (i = 0; i < items.length; i++) H = Math.max(H, items[i].h);
   for (i = 0; i < items.length; i++) {
-    o += '<g transform="translate(' + r1(x) + ',' + r1((H - items[i].h) / 2) + ')">' + items[i].svg + '</g>';
+    o += '<g transform="translate(' + r1(x) + ',' + (haut ? 0 : r1((H - items[i].h) / 2)) + ')">' + items[i].svg + '</g>';
     x += items[i].w + gap;
   }
   return { svg:o, w:x - gap, h:H };
 }
-function enColonne(items, gap){
+function enColonne(items, gap, centre){
   var W = 0, y = 0, o = '', i;
   gap = (gap === undefined) ? 14 : gap;
   for (i = 0; i < items.length; i++) W = Math.max(W, items[i].w);
   for (i = 0; i < items.length; i++) {
-    o += '<g transform="translate(0,' + r1(y) + ')">' + items[i].svg + '</g>';
+    o += '<g transform="translate(' + (centre ? r1((W - items[i].w) / 2) : 0) + ',' + r1(y) + ')">' + items[i].svg + '</g>';
     y += items[i].h + gap;
   }
   return { svg:o, w:W, h:y - gap };
@@ -522,7 +547,11 @@ function figureDe(fabrique){
     /* Fiche : le cadre de lp-fiche.js a un viewBox 200 x 160, mais la vignette
        est élargie en paysage (FICHE_CSS) ; avec « meet », la zone visible
        s'étend alors de x = -50 à x = 250. On l'occupe toute. */
-    return fiche ? emboite(r, 300, 160, 1, -50) : emboite(r, 600, 380, 1.35);
+    if (fiche) return emboite(r, 300, 160, 1, -50);
+    /* À l'écran, la largeur est la contrainte : la hauteur du cadre suit la
+       figure (entre 340 et 600), et un observateur règle le viewBox du défi. */
+    var H = Math.round(Math.max(340, Math.min(600, 600 * r.h / r.w + 8)));
+    return '<svg data-h="' + H + '" ' + emboite(r, 600, H, 1.35).slice(5);
   };
 }
 
@@ -659,6 +688,12 @@ function executer(bl, entrees, opt){
         if (!env.gr) env.gr = { c:1, r:1, d:0, chemin:[[1, 1]] };
         g = env.gr; g.d = (g.d + (b.d === 'd' ? 1 : 3)) % 4;
         env.expl.push(L(b) + 'Pivote sur place, sans changer de case : orienté vers ' + DIRG[g.d] + '.'); break;
+      case 'def': break;
+      case 'call':
+        env.expl.push(L(b) + 'On exécute le bloc « ' + esc(b.t) + ' ».');
+        snap(b);
+        run((opt.defs && opt.defs[b.t]) || []);
+        return;
       case 'act':
         env.expl.push(L(b) + esc(b.vide ? '?' : b.t) + '.'); break;
     }
@@ -1030,10 +1065,11 @@ function tplRadar(o){
   return { bl:bl, lim:lim, contexte:'Un radar pédagogique affiche un message selon la vitesse mesurée.' };
 }
 
-function scriptPoly(n, a, L, vide){
-  return numeroter([FLAG(), PD(),
-    REP(vide === 'rep' ? BL(null) : N(n), [MOVE(N(L)), TURN('d', vide === 'angle' ? BL(null) : N(a))]),
-    PU()]);
+function scriptPoly(n, a, L, vide, court){
+  var bl = [FLAG(), PD(),
+    REP(vide === 'rep' ? BL(null) : N(n), [MOVE(N(L)), TURN('d', vide === 'angle' ? BL(null) : N(a))])];
+  if (!court) bl.push(PU());
+  return numeroter(bl);
 }
 function scriptEscalier(k, h, l){
   return numeroter([FLAG(), POINT(N(0)), PD(),
@@ -1071,6 +1107,7 @@ function melangeOptions(bonne, leurres, n){
 }
 
 /* ═══ GÉNÉRATEURS DU DÉFI ═══════════════════════════════════════════════ */
+var enFiche = false;   /* vrai pendant la fabrication d'une fiche */
 var TPL_CALC = [tplValise, tplPanneaux, tplConfiseur, tplTaxi];
 
 /* 1. Exécuter */
@@ -1344,6 +1381,7 @@ function genAlgo(){
 /* 8. Tracés au stylo */
 function genStylo(){
   var sorte = pick(['angle', 'angle', 'rep', 'long', 'escalier', 'assoc', 'motif', 'motif']);
+  if (enFiche && (sorte === 'assoc' || sorte === 'motif')) sorte = pick(['angle', 'rep', 'long', 'escalier']);
   var n = pick(POLY_N), L = pick([40, 50, 60, 80, 100]), a = 360 / n;
   var dessin = function(nn, aa, legende){
     var env = executer(scriptPoly(nn, aa, L), []);
@@ -1386,7 +1424,11 @@ function genStylo(){
   }
   if (sorte === 'motif') {
     /* Sujet 2024 (Polynésie) : deux triangles, collés, chevauchés ou écartés */
-    var Lm = 100, tri = function(){ return REP(N(3), [MOVE(N(Lm)), TURN('d', N(120))]); };
+    /* Le triangle devient un bloc personnalisé (comme « Tracer carré » en 2023) :
+       les trois programmes tiennent côte à côte et restent lisibles. */
+    var Lm = 100, tri = function(){ return CALL('triangle'); };
+    var defTri = numeroter([DEF('triangle'), REP(N(3), [MOVE(N(Lm)), TURN('d', N(120))])]);
+    var defs = { triangle:defTri.slice(1) };
     var variantes = [
       [FLAG(), PD(), tri(), MOVE(N(Lm)), tri()],
       [FLAG(), PD(), tri(), MOVE(N(Lm / 2)), tri()],
@@ -1398,25 +1440,28 @@ function genStylo(){
       rendusM.push(rendreScript(variantes[ordreM[w]], { titre:'Programme ' + QCM[w], num:false }));
       if (ordreM[w] === cibleM) bonM = QCM[w];
     }
-    var envM = executer(variantes[cibleM], []);
+    var envM = executer(variantes[cibleM], [], { defs:defs });
     var raisons = ['entre les deux triangles, le lutin avance de ' + Lm + ' pas, la longueur d\'un côté : les triangles se touchent.',
                    'le lutin n\'avance que de ' + (Lm / 2) + ' pas, moins qu\'un côté : les triangles se chevauchent.',
                    'le stylo est relevé et le lutin avance de ' + (Lm + 40) + ' pas, plus qu\'un côté : les triangles sont séparés.'];
     return {
-      type:'choix', cotes:'Chaque triangle est équilatéral, de côté ' + Lm + ' pas.',
+      type:'choix', cotes:'Le bloc rose « triangle » trace un triangle équilatéral de côté ' + Lm + ' pas.',
       enonce:'Quel programme trace ce motif ?',
       choix:[{ val:'A', label:'Programme A' }, { val:'B', label:'Programme B' }, { val:'C', label:'Programme C' }],
       reponse:bonM, reponseTexte:'Programme ' + bonM,
       detail:'Tout se joue entre les deux boucles : ' + raisons[cibleM],
-      figure:figureDe(function(){ return enLigne([dessinTortue(envM.tor.segs, null, 190, 'Motif à obtenir'), enLigne(rendusM, 14)], 26); })
+      figure:figureDe(function(){
+        return enColonne([enLigne([dessinTortue(envM.tor.segs, null, 190, 'Motif à obtenir'), rendreScript(defTri, { titre:'Bloc « triangle »', num:false })], 40),
+                          enLigne(rendusM, 20, true)], 16, true);
+      })
     };
   }
   /* assoc : quel programme trace la figure ? */
   var n2 = pick(sauf(POLY_N, n)), aFaux = (180 - a !== a) ? 180 - a : 360 / n2;
   var progs = shuffle([
-    { bon:true,  bl:scriptPoly(n, a, L) },
-    { bon:false, bl:scriptPoly(n, aFaux, L) },
-    { bon:false, bl:scriptPoly(n2, 360 / n2, L) }
+    { bon:true,  bl:scriptPoly(n, a, L, null, true) },
+    { bon:false, bl:scriptPoly(n, aFaux, L, null, true) },
+    { bon:false, bl:scriptPoly(n2, 360 / n2, L, null, true) }
   ]);
   var rendus = [], bonL = '', i;
   for (i = 0; i < 3; i++) {
@@ -1429,7 +1474,10 @@ function genStylo(){
     choix:[{ val:'A', label:'Programme A' }, { val:'B', label:'Programme B' }, { val:'C', label:'Programme C' }],
     reponse:bonL, reponseTexte:'Programme ' + bonL,
     detail:'Il faut ' + n + ' côtés, donc répéter ' + n + ' fois, et tourner de 360 ÷ ' + n + ' = ' + fr(a) + '° à chaque sommet.',
-    figure:figureDe(function(){ return enLigne([dessin(n, a, 'Figure à obtenir'), enColonne(rendus, 12)], 26); })
+    figure:figureDe(function(fiche){
+      return fiche ? enLigne([dessin(n, a, 'Figure à obtenir'), enLigne(rendus, 14)], 26)
+                   : enColonne([dessin(n, a, 'Figure à obtenir'), enLigne(rendus, 20, true)], 14, true);
+    })
   };
 }
 
@@ -1720,6 +1768,15 @@ var defi = LP.defi.creer({
   familles:FAMILLES
 });
 
+(function(){
+  var cadre = document.getElementById('defi-svg');
+  if (!cadre || !window.MutationObserver) return;
+  new MutationObserver(function(){
+    var f = cadre.firstElementChild, h = f ? f.getAttribute('data-h') : null;
+    cadre.setAttribute('viewBox', '0 0 600 ' + (h || 380));
+  }).observe(cadre, { childList:true });
+})();
+
 /* ═══ FICHE IMPRIMABLE ══════════════════════════════════════════════════ */
 /* Un script ne se lit pas dans la vignette de 125 px prévue par lp-fiche.js
    pour une figure géométrique. On agrandit la vignette pour CET outil en
@@ -1737,7 +1794,9 @@ LP.ficheModal.init({
   nombre:6,
   familles:FAMILLES.map(function(f){ return { value:f.value, label:f.nom }; }),
   onConfirm:function(plan, sel){
-    var isPlus = (currentMode === 'defiplus');
+    var isPlus = (currentMode === 'defiplus'), qs;
+    enFiche = true;
+    try { qs = defi.questionsFiche(plan); } finally { enFiche = false; }
     LP.fiche({
       icon:'🧩',
       title:'Scratch au DNB pro',
@@ -1751,7 +1810,7 @@ LP.ficheModal.init({
       aide:(sel.length <= 3)
         ? sel.map(function(f){ return '<b>' + esc(famille(f).nom) + '</b> : ' + esc(famille(f).rappel); }).join('<br>')
         : AIDE_COURTE,
-      questions:defi.questionsFiche(plan)
+      questions:qs
     });
   }
 });
