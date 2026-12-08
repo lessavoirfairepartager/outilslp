@@ -104,6 +104,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
@@ -1616,8 +1617,15 @@ function setMode(m, btn){
   var isDefi = (m !== 'explo');
   document.getElementById('mode-explo').style.display = isDefi ? 'none' : 'block';
   LP.defi.montrerBloc('#mode-defi', isDefi);
-  document.getElementById('defi-mode-title').textContent = (m === 'defiplus') ? 'Défi ⁺ — sans aide' : 'Mode défi — avec aide';
-  if (isDefi) { exStop(); defi.ui.suivante(); }
+  document.getElementById('defi-mode-title').textContent =
+    (m === 'eval') ? 'Évaluation' : ((m === 'defiplus') ? 'Défi ⁺ — sans aide' : 'Mode défi — avec aide');
+  exStop();
+  /* Quitter l'onglet Évaluation abandonne l'évaluation en cours (lp-defi.js) */
+  if (m === 'eval') { defi.ui.ouvrirEval(); return; }
+  var pan = document.querySelectorAll('.defi-eval-panneau'), ouvert = false;
+  for (i = 0; i < pan.length; i++) if (pan[i].style.display === 'block') ouvert = true;
+  if (defi.modeEval || ouvert) defi.ui.quitterEval();
+  if (isDefi) defi.ui.suivante();
 }
 
 /* ═══ EXPLORATEUR ═══════════════════════════════════════════════════════ */
@@ -1761,6 +1769,7 @@ function exStop(){ ex.jeton++; }
 /* ═══ MODE DÉFI ═════════════════════════════════════════════════════════ */
 var defi = LP.defi.creer({
   outil:'scratch_dnb',
+  titre:'Scratch au DNB pro',
   serie:0,
   essaisMax:2,
   melange:{ label:'Mélange', couleur:'purple' },
