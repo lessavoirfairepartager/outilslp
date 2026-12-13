@@ -172,6 +172,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Atelier</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi &#8314;</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ ATELIER ═══════════════ -->
@@ -1847,6 +1848,7 @@ var currentMode = 'explo';
 
 var defi = LP.defi.creer({
   outil: 'circuit_elec',
+  titre:    'Circuits électriques',
   serie: 0,
   essaisMax: 2,
   melange: { label: 'M\u00E9lange', couleur: 'purple' },
@@ -1932,7 +1934,7 @@ function setMode(m, btn) {
 
   el('mode-explo').style.display = (m === 'explo') ? 'block' : 'none';
 
-  var estDefi = (m === 'defi' || m === 'defiplus');
+  var estDefi = (m === 'defi' || m === 'defiplus' || m === 'eval');
   /* montrerBloc pose le display ET la classe active d'un seul geste : c'est
      le piège #mode-defi de lp-ui.css. */
   LP.defi.montrerBloc('#mode-defi', estDefi);
@@ -1941,7 +1943,9 @@ function setMode(m, btn) {
     (m === 'defiplus') ? 'D\u00E9fi \u207A \u2014 Circuits \u00E9lectriques'
                        : 'Mode d\u00E9fi \u2014 Circuits \u00E9lectriques';
 
-  if (estDefi) defi.ui.suivante();
+  /* Évaluation : ouverte ou abandonnée selon l'onglet (lp-defi.js) */
+  var enEval = defi.ui.onglet(m);
+  if (estDefi && !enEval) defi.ui.suivante();
 }
 
 /* ═════════════════════════════════════════════════════════════════════════

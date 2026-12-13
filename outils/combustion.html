@@ -208,6 +208,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi &#8314;</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
@@ -1698,6 +1699,7 @@ var FAMILLES = [
 
 var defi = LP.defi.creer({
   outil: 'combustion',
+  titre:    'Combustion',
   serie: 0,
   essaisMax: 2,
   melange: { label: 'Mélange', couleur: 'purple' },
@@ -1776,7 +1778,7 @@ defi.verifier = function (rep) {
   if (q && !defi.verrou && q.fam === 'equilibrer' && EQ.r) {
     var coefs = lireCoefs();
     var d = diagnostic(EQ.r, coefs);
-    if (d.equilibre && !d.minimal) {
+    if (d.equilibre && !d.minimal && !defi.modeEval) {
       var fb = el('defi-feedback');
       fb.className = 'feedback-box wrong';
       fb.innerHTML = '<strong>Presque !</strong> Les atomes sont bien conservés, mais on peut simplifier : '
@@ -1785,6 +1787,7 @@ defi.verifier = function (rep) {
     }
     q.hint = indiceEquilibre(d) || q.hint;
     rep = coefs.join('|');
+    q.saisieTexte = function () { return 'coefficients ' + coefs.join(' ; '); };
   }
   return verifierMoteur(rep);
 };
@@ -1861,7 +1864,7 @@ function setMode(m, btn) {
   el('mode-explo').style.display = (m === 'explo') ? 'block' : 'none';
   if (m !== 'explo') X.jeton++;                 /* on coupe l'animation en cours */
 
-  var estDefi = (m === 'defi' || m === 'defiplus');
+  var estDefi = (m === 'defi' || m === 'defiplus' || m === 'eval');
   /* montrerBloc pose le display ET la classe active d'un seul geste : c'est
      le piège #mode-defi de lp-ui.css. */
   LP.defi.montrerBloc('#mode-defi', estDefi);
@@ -1869,7 +1872,9 @@ function setMode(m, btn) {
   el('defi-mode-title').textContent =
     (m === 'defiplus') ? 'Défi ⁺ — Combustion' : 'Mode défi — Combustion';
 
-  if (estDefi) defi.ui.suivante();
+  /* Évaluation : ouverte ou abandonnée selon l'onglet (lp-defi.js) */
+  var enEval = defi.ui.onglet(m);
+  if (estDefi && !enEval) defi.ui.suivante();
 }
 
 /* ═════════════════════════════════════════════════════════════════════════

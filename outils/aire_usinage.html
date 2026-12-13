@@ -59,6 +59,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('calc',this)">Calculateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ CALCULATEUR ═══════════════ -->
@@ -525,7 +526,7 @@ function setMode(m,btn){
   btn.classList.add('active');
   document.getElementById('mode-calc').style.display = (m==='calc') ? 'block' : 'none';
 
-  var isDefi = (m==='defi' || m==='defiplus');
+  var isDefi = (m === 'defi' || m === 'defiplus' || m === 'eval');
   /* montrerBloc pose le display ET la classe active d'un seul geste : c'est
      le piège #mode-defi de lp-ui.css, désormais impossible à rater. */
   LP.defi.montrerBloc('#mode-defi', isDefi);
@@ -535,7 +536,9 @@ function setMode(m,btn){
 
   /* Le badge « formules masquées » est posé par le moteur, qui interroge
      modePlus() à chaque question. */
-  if (isDefi) defi.ui.suivante();
+  /* Évaluation : ouverte ou abandonnée selon l'onglet (lp-defi.js) */
+  var enEval = defi.ui.onglet(m);
+  if (isDefi && !enEval) defi.ui.suivante();
 }
 
 // ─── DÉFINITIONS DÉFI ─────────────────────────────────────────────────────────
@@ -765,6 +768,7 @@ function adapter(fam){
 
 var defi = LP.defi.creer({
   outil:    'aire_usinage',
+  titre:    'Aire des pièces mécaniques',
   serie:    0,                        // flux continu ; mettre 10 pour une série
   essaisMax: 2,
   melange:  { label:'Mélange', couleur:'purple' },

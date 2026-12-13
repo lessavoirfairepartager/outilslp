@@ -194,6 +194,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
@@ -713,17 +714,18 @@ function setMode(m, btn){
   btn.classList.add('active');
   document.getElementById('mode-explo').style.display = m === 'explo' ? 'block' : 'none';
 
-  var isDefi = (m === 'defi' || m === 'defiplus');
+  var isDefi = (m === 'defi' || m === 'defiplus' || m === 'eval');
   /* montrerBloc pose le display ET la classe active d'un seul geste : c'est
      le piège #mode-defi de lp-ui.css, désormais impossible à rater. */
   LP.defi.montrerBloc('#mode-defi', isDefi);
 
-  if(isDefi){
+  var enEval = defi.ui.onglet(m);
+  if (isDefi) {
     document.getElementById('defi-mode-title').textContent =
       (m === 'defiplus') ? 'Défi ⁺ — Atome mystère' : 'Mode défi — Atome mystère';
     /* Le badge « règles masquées » est posé par le moteur, qui interroge
        modePlus() à chaque question. */
-    defi.ui.suivante();
+    if (!enEval) defi.ui.suivante();
   } else {
     resizeThree();
   }
@@ -936,6 +938,7 @@ function adapter(fam){
 
 var defi = LP.defi.creer({
   outil:    'atome',
+  titre:    'Atomes — modèle de Bohr',
   serie:    0,                        // flux continu ; mettre 10 pour une s\u00e9rie
   essaisMax: 2,
   melange:  { label:'M\u00e9lange', couleur:'purple' },

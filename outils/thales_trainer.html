@@ -88,6 +88,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
@@ -921,7 +922,9 @@ function setMode(m, btn){
 
   /* Le badge « propriété masquée » est posé par le moteur, qui interroge
      modePlus() à chaque question. */
-  if (isDefi) defi.ui.suivante();
+  /* Évaluation : ouverte ou abandonnée selon l'onglet (lp-defi.js) */
+  var enEval = defi.ui.onglet(m);
+  if (isDefi && !enEval) defi.ui.suivante();
 }
 
 /* ═══ EXPLORATEUR ═══════════════════════════════════════════════════════ */
@@ -1145,6 +1148,7 @@ function adapter(fam){
 
 var defi = LP.defi.creer({
   outil:    'thales',
+  titre:    'Théorème de Thalès',
   serie:    0,                        // flux continu ; mettre 10 pour une série
   essaisMax: 2,
   melange:  { label:'Mélange', couleur:'purple' },
