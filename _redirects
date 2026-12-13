@@ -9,3 +9,7 @@
 # L'ancien nom générait des %20 dans toutes les URL. Redirection permanente
 # pour ne pas casser les liens externes ou favoris existants.
 /outils/infographie_nuisances%20sonores.html  /outils/infographie_nuisances_sonores.html  301
+
+# ── Pythagore : les deux pages réunies en une (13/12/2026) ──────────────────
+# Le « ! » force la redirection même si l'ancien fichier est encore en ligne.
+/jeux/pythagore2.html  /jeux/pythagore_trainer.html  301!
