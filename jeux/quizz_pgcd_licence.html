@@ -170,6 +170,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ══ EXPLORATEUR ══════════════════════════════════════════════════ -->
@@ -605,7 +606,7 @@ function setMode(m, btn){
   if (btn) btn.classList.add("active");
   document.getElementById("mode-explo").style.display = (m === "explo") ? "block" : "none";
 
-  var isDefi = (m === "defi" || m === "defiplus");
+  var isDefi = (m === "defi" || m === "defiplus" || m === "eval");
   /* montrerBloc pose le display ET la classe active d'un seul geste : c'est
      le piège #mode-defi de lp-ui.css, désormais impossible à rater. */
   LP.defi.montrerBloc("#mode-defi", isDefi);
@@ -613,11 +614,12 @@ function setMode(m, btn){
   document.getElementById("defi-mode-title").textContent =
     (m === "defiplus") ? "Défi + — Diviseurs et PGCD" : "Mode défi — Diviseurs et PGCD";
 
+  var enEval = defi.ui.onglet(m);
   if (isDefi) {
     arreterChrono();
     /* Le badge « aides masquées » est posé par le moteur, qui interroge
        modePlus() à chaque question. */
-    defi.ui.suivante();
+    if (!enEval) defi.ui.suivante();
   }
 }
 
@@ -869,6 +871,7 @@ function adapter(fam){
 
 var defi = LP.defi.creer({
   outil:    "quizz_pgcd_licence",
+  titre:    'Diviseurs et PGCD',
   serie:    0,                        // flux continu ; mettre 10 pour une série
   essaisMax: 2,
   melange:  { label: "Mélange", couleur: "purple" },
