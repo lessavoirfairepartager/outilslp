@@ -391,7 +391,8 @@ html[data-size="projection"] .sketch-card svg { max-width: 440px; }
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field label { font-size: var(--fs-xs); color: var(--text2); font-weight: 600; }
 .field-row { display: flex; align-items: center; gap: 8px; }
-.field input[type="number"] {
+.field input[type="number"],
+.field input[inputmode="decimal"] {
   width: 100%;
   max-width: 150px;
   padding: 9px 12px;
@@ -404,7 +405,8 @@ html[data-size="projection"] .sketch-card svg { max-width: 440px; }
   color: var(--text);
   transition: border-color .15s, background-color .15s;
 }
-.field input[type="number"]:focus {
+.field input[type="number"]:focus,
+.field input[inputmode="decimal"]:focus {
   border-color: var(--accent);
   background: var(--surface);
 }
