@@ -445,7 +445,7 @@
         }
         return out.join(' ; ');
       }
-      if (q.type === 'texte') return String(rep);
+      if (q.type === 'texte') return q.saisieTexte ? q.saisieTexte(rep) : String(rep);
       return String(rep).trim() + (q.unite ? ' ' + q.unite : '');
     }
 
@@ -655,7 +655,7 @@
         + '.defi-eval-item.ok .defi-eval-verdict{color:var(--green,#3B6D11)}'
         + '.defi-eval-item.ko .defi-eval-verdict{color:var(--coral,#993C1D)}'
         + '.defi-eval-fig{display:block;width:100%;max-width:520px;height:auto;margin:.4rem auto;background:var(--sketch-bg,#fff);border-radius:6px}'
-        + '.defi-eval-rep{margin:.3rem 0}'
+        + '.defi-eval-rep{margin:.3rem 0}.defi-eval-rep svg{display:block;width:180px;height:auto}'
         + '.defi-eval-detail{font-size:var(--fs-sm,.95rem);color:var(--text2);margin-top:.35rem}'
         + '.defi-eval-boutons{display:flex;flex-wrap:wrap;gap:8px;margin:.75rem 0}';
       document.head.appendChild(st);
@@ -746,6 +746,23 @@
       if (el.familles) el.familles.style.display = '';
     }
 
+    /* À appeler par le setMode de l'outil à chaque changement d'onglet.
+       true : l'évaluation est ouverte, ne pas tirer de question.
+       false : toute évaluation en cours est abandonnée. */
+    function ongletMode(mode) {
+      if (mode === 'eval') {
+        ouvrirEval();
+        var t = document.getElementById('defi-mode-title');
+        if (t) t.textContent = 'Évaluation';
+        return true;
+      }
+      var ouvert = M.modeEval
+        || (ev.accueil && ev.accueil.style.display === 'block')
+        || (ev.bilan && ev.bilan.style.display === 'block');
+      if (ouvert) quitterEval();
+      return false;
+    }
+
     function noteSur20(b) {
       return b.total ? Math.round(b.bons / b.total * 40) / 2 : 0;
     }
@@ -755,13 +772,27 @@
       h += '<div class="defi-eval-item ' + (c.ok ? 'ok' : 'ko') + '">'
          + '<div class="defi-eval-tete"><span>Question ' + (k + 1) + ' · ' + ech(familleNom(q.fam)) + '</span>'
          + '<span class="defi-eval-verdict">' + (c.ok ? '✓ Juste' : '✗ Faux') + '</span></div>';
-      if (q.svg) {
-        h += '<svg class="defi-eval-fig" viewBox="' + ech(c.vb || '0 0 320 250') + '" xmlns="http://www.w3.org/2000/svg">' + q.svg + '</svg>';
+      /* Un widget interactif (boutons, champs) ne se recopie pas dans un
+         corrigé : on prend alors la version papier fournie par l'outil. */
+      var cotes = q.cotes || '', svg = q.svg || '';
+      if (/<(button|input|select)\b/i.test(cotes)) {
+        cotes = q.ficheCotes || '';
+        if (!svg) svg = q.ficheSvg || '';
+      }
+      if (svg) {
+        h += '<svg class="defi-eval-fig" viewBox="' + ech(c.vb || '0 0 320 250') + '" xmlns="http://www.w3.org/2000/svg">' + svg + '</svg>';
       }
       if (q.enonce) h += '<div><strong>' + q.enonce + '</strong></div>';
-      if (q.cotes) h += '<div>' + q.cotes + '</div>';
-      h += '<div class="defi-eval-rep"><b>Ta réponse :</b> ' + ech(c.saisie) + '</div>'
-         + '<div class="defi-eval-rep"><b>Réponse attendue :</b> ' + q.reponseTexte + '</div>';
+      if (cotes) h += '<div>' + cotes + '</div>';
+      /* Le libellé d'un choix est du HTML écrit par l'outil ; une saisie au
+         clavier, elle, est toujours échappée. */
+      /* Choix dessinés : montrer aussi le bon dessin, pas seulement son nom. */
+      var attendu = q.reponseTexte;
+      for (var i = 0; q.type === 'choix' && i < (q.choix || []).length; i++) {
+        if (String(q.choix[i].val) === String(q.reponse) && /<svg/i.test(q.choix[i].label)) attendu = q.choix[i].label;
+      }
+      h += '<div class="defi-eval-rep"><b>Ta réponse :</b> ' + (q.type === 'choix' ? c.saisie : ech(c.saisie)) + '</div>'
+         + '<div class="defi-eval-rep"><b>Réponse attendue :</b> ' + attendu + '</div>';
       if (q.detail) h += '<div class="defi-eval-detail"><b>Correction :</b> ' + q.detail + '</div>';
       return h + '</div>';
     }
@@ -800,12 +831,28 @@
       try { ev.bilan.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
     }
 
+    /* La fenêtre d'impression ne charge pas la page : on lui transmet les
+       couleurs du thème clair et les styles propres à l'outil (fractions,
+       équations…). */
+    function stylesOutil() {
+      var out = '', i, j, regles;
+      for (i = 0; i < document.styleSheets.length; i++) {
+        try { regles = document.styleSheets[i].cssRules; } catch (e) { continue; }
+        for (j = 0; regles && j < regles.length; j++) {
+          if (regles[j].selectorText === ':root') out += regles[j].cssText;
+        }
+      }
+      var st = document.querySelectorAll('style');
+      for (i = 0; i < st.length; i++) if (st[i].id !== 'lp-defi-eval-css') out += st[i].textContent;
+      return out;
+    }
+
     function imprimerEval(b, nom) {
       var titre = M.evalTitre || document.title || 'Évaluation';
       var date = (new Date()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
       var corps = '';
       for (var k = 0; k < M.evalCopies.length; k++) corps += itemCorrige(M.evalCopies[k], k, true);
-      var css = '@page{size:A4;margin:12mm}*{box-sizing:border-box}'
+      var css = '@page{size:A4;margin:12mm}*{box-sizing:border-box;animation:none!important;transition:none!important}'
         + 'body{font-family:Arial,Helvetica,sans-serif;color:#1a1917;font-size:11pt;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
         + 'h1{font-size:16pt;margin:0}h3{font-size:13pt;margin:12px 0 4px}'
         + '.tete{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #854F0B;padding-bottom:6px;margin-bottom:8px}'
@@ -819,9 +866,9 @@
         + '.ok .defi-eval-verdict{color:#3B6D11}.ko .defi-eval-verdict{color:#993C1D}'
         + '.defi-eval-fig{display:block;width:100%;max-width:130mm;max-height:62mm;height:auto;margin:4px auto}'
         + '.cadre .defi-bilan{columns:2;column-gap:24px}'
-        + '.defi-eval-rep{margin:2px 0}.defi-eval-detail{font-size:10pt;color:#444;margin-top:3px}';
+        + '.defi-eval-rep{margin:2px 0}.defi-eval-rep svg{display:block;width:45mm;height:auto}.defi-eval-detail{font-size:10pt;color:#444;margin-top:3px}';
       var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>' + ech(titre) + ' — évaluation</title>'
-        + '<style>' + css + '</style></head><body>'
+        + '<style>' + stylesOutil() + '</style><style>' + css + '</style></head><body>'
         + '<div class="tete"><div><h1>' + ech(titre) + '</h1><div>Évaluation · corrigé</div></div><div>' + ech(date) + '</div></div>'
         + '<div class="ident"><div><b>Nom :</b> ' + ech(nom || '') + '</div><div><b>Classe :</b></div></div>'
         + '<div class="cadre">' + blocNote(b) + '</div>'
@@ -1167,7 +1214,8 @@
       el:        el,
       marquerOnglet: marquerOnglet,
       ouvrirEval:  ouvrirEval,
-      quitterEval: quitterEval
+      quitterEval: quitterEval,
+      onglet:      ongletMode
     };
 
     M.demarrer = function () { suivante(); };
@@ -1181,7 +1229,7 @@
     proche:       proche,
     melanger:     melangerTableau,
     remplirFiche: remplirFiche,
-    version:      '2026-12-08'
+    version:      '2026-12-13'
   };
 
   window.LP.nb  = window.LP.nb  || nb;
