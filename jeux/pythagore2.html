@@ -144,6 +144,7 @@ SOFTWARE.
     <button class="mode-tab active" onclick="setMode('explo',this)">Explorateur</button>
     <button class="mode-tab" onclick="setMode('defi',this)">Mode défi</button>
     <button class="mode-tab defiplus-tab" onclick="setMode('defiplus',this)">Défi ⁺</button>
+    <button class="mode-tab" onclick="setMode('eval',this)">📝 Évaluation</button>
   </div>
 
   <!-- ═══════════════ EXPLORATEUR ═══════════════ -->
@@ -635,10 +636,16 @@ function setMode(m, btn){
   LP.defi.montrerBloc('#mode-defi', isDefi);
 
   document.getElementById('defi-mode-title').textContent =
-    (m === 'defiplus') ? 'Défi ⁺ — sans aide' : 'Mode défi — avec aide';
+    (m === 'eval') ? 'Évaluation' : ((m === 'defiplus') ? 'Défi ⁺ — sans aide' : 'Mode défi — avec aide');
 
   /* Le badge « propriété masquée » est posé par le moteur, qui interroge
      modePlus() à chaque question. */
+
+  /* Quitter l'onglet Évaluation abandonne l'évaluation en cours (lp-defi.js) */
+  if (m === 'eval') { defi.ui.ouvrirEval(); return; }
+  var pan = document.querySelectorAll('.defi-eval-panneau'), ouvert = false;
+  for (i = 0; i < pan.length; i++) if (pan[i].style.display === 'block') ouvert = true;
+  if (defi.modeEval || ouvert) defi.ui.quitterEval();
   if (isDefi) defi.ui.suivante();
 }
 
@@ -863,6 +870,7 @@ function adapter(fam){
 
 var defi = LP.defi.creer({
   outil:    'pythagore',
+  titre:    'Théorème de Pythagore',
   serie:    0,                        // flux continu ; mettre 10 pour une série
   essaisMax: 2,
   melange:  { label:'Mélange', couleur:'purple' },
